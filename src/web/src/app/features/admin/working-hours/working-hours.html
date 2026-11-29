@@ -1,0 +1,48 @@
+<h1 class="mb-2 text-2xl font-bold text-gray-900">Giờ làm việc</h1>
+<p class="mb-4 text-sm text-gray-600">
+  Tick ngày studio mở cửa và chọn giờ mở, giờ đóng. Ngày không tick là ngày nghỉ hằng tuần.
+</p>
+
+@if (loading()) {
+  <p class="text-gray-600" aria-live="polite">Đang tải...</p>
+} @else {
+  <ul class="divide-y rounded-xl border bg-white">
+    @for (r of rows(); track r.day; let i = $index) {
+      <li class="flex flex-wrap items-center gap-4 p-4">
+        <label class="flex w-40 items-center gap-2 font-medium text-gray-900">
+          <input type="checkbox" [checked]="r.open" (change)="toggle(i, $event)" />
+          {{ r.label }}
+        </label>
+
+        @if (r.open) {
+          <div class="flex items-center gap-2">
+            <label [for]="'start-' + r.day" class="sr-only">Giờ mở {{ r.label }}</label>
+            <input [id]="'start-' + r.day" type="time" [value]="r.start"
+                   (change)="setTime(i, 'start', $event)"
+                   class="rounded-lg border border-gray-300 px-3 py-2" />
+            <span aria-hidden="true">đến</span>
+            <label [for]="'end-' + r.day" class="sr-only">Giờ đóng {{ r.label }}</label>
+            <input [id]="'end-' + r.day" type="time" [value]="r.end"
+                   (change)="setTime(i, 'end', $event)"
+                   class="rounded-lg border border-gray-300 px-3 py-2" />
+          </div>
+        } @else {
+          <span class="text-sm text-gray-500">Nghỉ</span>
+        }
+      </li>
+    }
+  </ul>
+
+  @if (error()) {
+    <p role="alert" class="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">{{ error() }}</p>
+  }
+  @if (message()) {
+    <p role="status" class="mt-4 rounded-lg border border-green-200 bg-green-50 p-3 text-green-800">{{ message() }}</p>
+  }
+
+  <button type="button" (click)="save()" [disabled]="saving()"
+          class="mt-4 rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white
+                 hover:bg-blue-700 disabled:opacity-50">
+    {{ saving() ? 'Đang lưu...' : 'Lưu giờ làm việc' }}
+  </button>
+}

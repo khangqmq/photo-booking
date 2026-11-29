@@ -1,0 +1,43 @@
+<section class="w-full max-w-3xl mx-auto p-4 md:p-6">
+  <h2 class="mb-4 text-2xl font-bold text-gray-900 md:text-3xl">1. Chọn gói chụp</h2>
+
+  @if (services.isLoading()) {
+
+    <p class="text-sm text-gray-500" aria-live="polite">Đang tải danh sách gói...</p>
+
+  } @else if (services.error()) {
+
+    <div class="rounded-lg border border-red-200 bg-red-50 p-4" role="alert">
+      <p class="font-semibold text-red-700">Không tải được danh sách gói chụp.</p>
+      <p class="mt-1 text-sm text-red-600">Vui lòng tải lại trang và thử lại.</p>
+    </div>
+
+  } @else {
+
+    <ul class="grid gap-3 sm:grid-cols-2">
+      @for (s of services.value() ?? []; track s.id) {
+        <li>
+          <button
+            type="button"
+            class="w-full rounded-xl border p-4 text-left transition
+                   focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2"
+            [class.border-blue-600]="state.service()?.id === s.id"
+            [class.bg-blue-50]="state.service()?.id === s.id"
+            [class.border-gray-300]="state.service()?.id !== s.id"
+            [attr.aria-pressed]="state.service()?.id === s.id"
+            (click)="state.chooseService(s)">
+            <span class="block text-lg font-semibold text-gray-900">{{ s.name }}</span>
+            <span class="mt-1 block text-sm text-gray-600">
+              {{ s.durationMinutes }} phút ·
+              {{ s.price | currency: 'VND' : 'symbol' : '1.0-0' }}
+            </span>
+            @if (s.description) {
+              <span class="mt-2 block text-sm text-gray-500">{{ s.description }}</span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+
+  }
+</section>

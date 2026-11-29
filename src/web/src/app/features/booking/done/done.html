@@ -1,0 +1,43 @@
+<main class="mx-auto max-w-2xl p-4 md:p-6">
+  @if (state.confirmed(); as b) {
+
+    <div class="rounded-xl border border-green-200 bg-green-50 p-6">
+      <h1 class="text-2xl font-bold text-green-800">Đặt lịch thành công</h1>
+
+      <dl class="mt-4 grid grid-cols-[7rem_1fr] gap-2 text-gray-800">
+        <dt class="font-semibold">Gói chụp</dt>
+        <dd>{{ b.serviceName }}</dd>
+        <dt class="font-semibold">Thời gian</dt>
+        <dd>{{ b.startUtc | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</dd>
+        <dt class="font-semibold">Khách hàng</dt>
+        <dd>{{ b.customerName }}</dd>
+      </dl>
+
+      <p class="mt-4 text-sm text-green-900">
+        Chúng tôi đã gửi email xác nhận tới <strong>{{ b.customerEmail }}</strong>.
+        Email có link để xem hoặc hủy lịch.
+      </p>
+
+      <div class="mt-6 flex flex-wrap gap-3">
+        @if (b.manageToken) {
+          <a [routerLink]="['/manage', b.manageToken]"
+             class="rounded-lg border border-green-700 px-4 py-2 font-medium text-green-800">
+            Xem / hủy lịch
+          </a>
+        }
+        <button type="button" (click)="newBooking()"
+                class="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700">
+          Đặt thêm lịch
+        </button>
+      </div>
+    </div>
+
+  } @else {
+
+    <p class="text-gray-700">
+      Không có thông tin đặt lịch.
+      <a routerLink="/" class="underline">Quay lại trang đặt lịch</a>
+    </p>
+
+  }
+</main>

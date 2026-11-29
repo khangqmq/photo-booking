@@ -1,0 +1,12 @@
+<main class="mx-auto max-w-3xl pb-12">
+  <h1 class="px-4 pt-6 text-3xl font-bold text-gray-900 md:px-6 md:text-4xl">
+    Đặt lịch chụp hình
+  </h1>
+
+  <app-service-list />
+  <app-slot-picker />
+
+  @if (state.slot()) {
+    <app-customer-form />
+  }
+</main>

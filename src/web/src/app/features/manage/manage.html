@@ -1,0 +1,42 @@
+<main class="mx-auto max-w-2xl p-4 md:p-6">
+  <h1 class="mb-6 text-2xl font-bold text-gray-900 md:text-3xl">Lịch chụp của bạn</h1>
+
+  @if (booking.isLoading()) {
+
+    <p class="text-gray-600" aria-live="polite">Đang tải...</p>
+
+  } @else if (booking.error()) {
+
+    <p role="alert" class="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">
+      Không tìm thấy lịch này. Link có thể không đúng hoặc đã hết hạn.
+    </p>
+
+  } @else if (booking.value(); as b) {
+
+    <dl class="grid grid-cols-[8rem_1fr] gap-3 rounded-xl border border-gray-200 p-5">
+      <dt class="font-semibold">Gói chụp</dt>
+      <dd>{{ b.serviceName }}</dd>
+      <dt class="font-semibold">Thời gian</dt>
+      <dd>{{ b.startUtc | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</dd>
+      <dt class="font-semibold">Khách hàng</dt>
+      <dd>{{ b.customerName }}</dd>
+      <dt class="font-semibold">Trạng thái</dt>
+      <dd>{{ statusLabel(b.status) }}</dd>
+    </dl>
+
+    @if (b.status !== 'Cancelled' && b.status !== 'Completed') {
+      <button type="button"
+              class="mt-6 rounded-lg border border-red-600 px-4 py-3 font-medium text-red-700
+                     hover:bg-red-50 disabled:opacity-50"
+              [disabled]="cancelling()"
+              (click)="cancel()">
+        {{ cancelling() ? 'Đang hủy...' : 'Hủy lịch' }}
+      </button>
+    }
+
+  }
+
+  @if (message()) {
+    <p role="alert" class="mt-4 rounded-lg bg-gray-50 p-3 text-gray-800">{{ message() }}</p>
+  }
+</main>

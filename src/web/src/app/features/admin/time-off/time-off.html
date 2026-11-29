@@ -1,0 +1,88 @@
+<h1 class="mb-2 text-2xl font-bold text-gray-900">Ngày nghỉ</h1>
+<p class="mb-4 text-sm text-gray-600">
+  Chặn cả ngày (hoặc nhiều ngày liên tiếp) không nhận lịch, ví dụ nghỉ lễ hoặc đi công tác.
+</p>
+
+<form [formGroup]="form" (ngSubmit)="add()" novalidate
+      class="mb-6 grid gap-4 rounded-xl border bg-white p-5 sm:grid-cols-2">
+  <div>
+    <label for="to-from" class="mb-1 block text-sm font-semibold text-gray-700">Từ ngày</label>
+    <input id="to-from" type="date" formControlName="fromDate" [min]="today"
+           class="w-full rounded-lg border border-gray-300 px-4 py-2" />
+  </div>
+  <div>
+    <label for="to-to" class="mb-1 block text-sm font-semibold text-gray-700">Đến ngày</label>
+    <input id="to-to" type="date" formControlName="toDate" [min]="today"
+           class="w-full rounded-lg border border-gray-300 px-4 py-2" />
+  </div>
+  <div class="sm:col-span-2">
+    <label for="to-reason" class="mb-1 block text-sm font-semibold text-gray-700">
+      Lý do (không bắt buộc)
+    </label>
+    <input id="to-reason" type="text" formControlName="reason" maxlength="200"
+           class="w-full rounded-lg border border-gray-300 px-4 py-2" />
+  </div>
+  <div class="sm:col-span-2">
+    <button type="submit" [disabled]="saving()"
+            class="rounded-lg bg-blue-600 px-5 py-2 font-semibold text-white
+                   hover:bg-blue-700 disabled:opacity-50">
+      {{ saving() ? 'Đang lưu...' : 'Thêm ngày nghỉ' }}
+    </button>
+  </div>
+</form>
+
+@if (error()) {
+  <p role="alert" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">{{ error() }}</p>
+}
+@if (message()) {
+  <p role="status" class="mb-4 rounded-lg border border-green-200 bg-green-50 p-3 text-green-800">{{ message() }}</p>
+}
+
+<!-- Cảnh báo các đơn đã có trong khoảng vừa chặn (không tự hủy) -->
+@if (conflicts().length > 0) {
+  <div role="alert" class="mb-6 rounded-xl border border-yellow-300 bg-yellow-50 p-4">
+    <p class="font-semibold text-yellow-900">
+      Có {{ conflicts().length }} đơn đã đặt trong khoảng ngày này. Hệ thống không tự hủy đơn,
+      hãy liên hệ khách hoặc hủy thủ công ở trang
+      <a routerLink="/admin/bookings" class="underline">Đơn đặt lịch</a>:
+    </p>
+    <ul class="mt-2 list-disc pl-6 text-sm text-yellow-900">
+      @for (b of conflicts(); track b.id) {
+        <li>
+          {{ b.startUtc | date: 'dd/MM/yyyy HH:mm' : '+0700' }} ·
+          {{ b.customerName }} ({{ b.customerPhone }}) · {{ b.serviceName }}
+        </li>
+      }
+    </ul>
+  </div>
+}
+
+<h2 class="mb-2 text-lg font-bold text-gray-900">Ngày nghỉ sắp tới</h2>
+@if (loading()) {
+  <p class="text-gray-600" aria-live="polite">Đang tải...</p>
+} @else {
+  <ul class="divide-y rounded-xl border bg-white">
+    @for (t of items(); track t.id) {
+      <li class="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div>
+          <p class="font-medium text-gray-900">
+            @if (t.fromDate === t.toDate) {
+              {{ dayLabel(t.fromDate) }}
+            } @else {
+              {{ t.fromDate | date: 'dd/MM/yyyy' }} → {{ t.toDate | date: 'dd/MM/yyyy' }}
+            }
+          </p>
+          @if (t.reason) {
+            <p class="text-sm text-gray-600">{{ t.reason }}</p>
+          }
+        </div>
+        <button type="button" (click)="remove(t)"
+                class="rounded-lg border border-red-600 px-3 py-2 text-sm text-red-700 hover:bg-red-50">
+          Xóa
+        </button>
+      </li>
+    } @empty {
+      <li class="p-6 text-center text-gray-500">Chưa có ngày nghỉ nào sắp tới.</li>
+    }
+  </ul>
+}
