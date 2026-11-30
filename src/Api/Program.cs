@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using Serilog;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.HttpOverrides;
+using System.Net;
+using Microsoft.Extensions.Caching.Hybrid;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -45,10 +48,16 @@ builder.Services.AddAuthorizationBuilder()
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<AvailabilityService>();
 builder.Services.AddScoped<BookingService>();
+builder.Services.AddHttpClient<
+    ITurnstileVerifier,
+    TurnstileVerifier>();
 
 builder.Services.AddCors(o => o.AddPolicy("web", p => p
     .WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>()!)
     .AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
+
+var bookingLimit = builder.Configuration.GetValue("RateLimit:BookingPermitLimit", 5);
+var loginLimit = builder.Configuration.GetValue("RateLimit:LoginPermitLimit", 5);
 
 builder.Services.AddRateLimiter(o =>
 {
@@ -57,22 +66,93 @@ builder.Services.AddRateLimiter(o =>
         ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
         _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = 5,
+            PermitLimit = bookingLimit,
             Window = TimeSpan.FromMinutes(1),
         }));
+    o.AddPolicy("login", ctx =>
+    RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = loginLimit,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
 });
+
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 builder.Services.AddHostedService<EmailWorker>();
 builder.Services.AddHostedService<ReminderWorker>();
 
+var trustedProxyIp =
+    builder.Configuration["ReverseProxy:KnownIp"];
+
+if (!string.IsNullOrWhiteSpace(trustedProxyIp))
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(
+        options =>
+        {
+            options.ForwardedHeaders =
+                ForwardedHeaders.XForwardedFor |
+                ForwardedHeaders.XForwardedProto;
+
+            options.KnownProxies.Add(
+                IPAddress.Parse(trustedProxyIp));
+        });
+}
+
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-XSRF-TOKEN";
+});
+builder.Services.AddHybridCache();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders =
+        ForwardedHeaders.XForwardedFor |
+        ForwardedHeaders.XForwardedProto;
+
+    var knownIp = builder.Configuration["ReverseProxy:KnownIp"];
+
+    if (IPAddress.TryParse(knownIp, out var proxyIp))
+    {
+        options.KnownProxies.Add(proxyIp);
+    }
+});
+
 var app = builder.Build();
+
+app.UseForwardedHeaders();
+
+// Chỉ bật HSTS/HTTPS redirection ngoài Development.
+// Khi triển khai sau reverse proxy, cần cấu hình
+// forwarded headers trước các middleware này.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
+// Security Headers
+app.Use(async (context, next) =>
+{
+    var headers = context.Response.Headers;
+
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["X-Frame-Options"] = "DENY";
+    headers["Referrer-Policy"] =
+        "strict-origin-when-cross-origin";
+
+    await next();
+});
 
 app.UseExceptionHandler();
 app.UseSerilogRequestLogging();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseCors("web");
+app.UseAntiforgery();
 app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
@@ -88,25 +168,72 @@ var api = app.MapGroup("/api");
 app.MapAuthEndpoints();
 app.MapAdminEndpoints();
 
-api.MapGet("/services", async (AppDbContext db, CancellationToken ct) =>
-    TypedResults.Ok(await db.Services.AsNoTracking()
-        .Where(s => s.IsActive)
-        .Select(s => new ServiceDto(s.Id, s.Name, s.Description,
-                                    s.DurationMinutes, s.Price))
-        .ToListAsync(ct)));
+api.MapGet("/services",
+    async (
+        AppDbContext db,
+        HybridCache cache,
+        CancellationToken ct) =>
+    {
+        var services = await cache.GetOrCreateAsync(
+            "services:active",
+
+            async token => await db.Services
+                .AsNoTracking()
+                .Where(s => s.IsActive)
+                .Select(s => new ServiceDto(
+                    s.Id,
+                    s.Name,
+                    s.Description,
+                    s.DurationMinutes,
+                    s.Price))
+                .ToListAsync(token),
+
+            new HybridCacheEntryOptions
+            {
+                Expiration = TimeSpan.FromMinutes(5)
+            },
+
+            cancellationToken: ct
+        );
+
+        return Results.Ok(services);
+    });
 
 api.MapGet("/availability",
     async (DateOnly date, int serviceId, AvailabilityService svc, CancellationToken ct) =>
         TypedResults.Ok(await svc.GetSlotsAsync(date, serviceId, ct)));
 
 api.MapPost("/bookings",
-    async (CreateBookingRequest req, BookingService svc, CancellationToken ct) =>
+    async (
+        CreateBookingRequest req,
+        BookingService svc,
+        ITurnstileVerifier turnstile,
+        CancellationToken ct) =>
     {
-        var r = await svc.CreateAsync(req, ct);
-        return r.IsSuccess
-            ? Results.Created("/api/bookings/manage/" + r.Value!.ManageToken,
-                              BookingDto.From(r.Value))
-            : Results.Problem(r.Error, statusCode: StatusCodes.Status409Conflict);
+        // 1. Xác minh CAPTCHA trước khi tạo booking
+        var validCaptcha = await turnstile.VerifyAsync(
+            req.TurnstileToken, ct);
+
+        if (!validCaptcha)
+        {
+            return Results.Problem(
+                "Xác minh CAPTCHA thất bại.",
+                statusCode: 400);
+        }
+
+        // 2. CAPTCHA hợp lệ -> xử lý đặt lịch
+        var result = await svc.CreateAsync(req, ct);
+
+        if (!result.IsSuccess)
+        {
+            return Results.Problem(
+                result.Error,
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        return Results.Created(
+            "/api/bookings/manage/" + result.Value!.ManageToken,
+            BookingDto.From(result.Value));
     })
     .AddEndpointFilter<ValidationFilter<CreateBookingRequest>>()
     .RequireRateLimiting("booking");
@@ -129,6 +256,12 @@ api.MapPost("/bookings/manage/{token}/cancel",
             : Results.Problem(r.Error, statusCode: StatusCodes.Status409Conflict);
     })
     .RequireRateLimiting("booking");
+
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+}
 
 using (var scope = app.Services.CreateScope())
 {

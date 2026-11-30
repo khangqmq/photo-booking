@@ -1,0 +1,97 @@
+services:
+
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: unless-stopped
+
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD}
+      MSSQL_PID: Express
+
+    volumes:
+      - sqldata:/var/opt/mssql
+
+    networks:
+      - backend
+
+
+  api:
+    image: ghcr.io/${GH_OWNER}/photobooking-api:latest
+    restart: unless-stopped
+
+    depends_on:
+      - db
+
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+
+      ConnectionStrings__Default: "Server=db,1433;Database=photobooking;User Id=sa;Password=${DB_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+
+      Database__MigrateOnStartup: "true"
+
+      Cors__Origins__0: "https://${DOMAIN}"
+
+      App__PublicBaseUrl: "https://${DOMAIN}"
+
+      Admin__Email: ${ADMIN_EMAIL}
+      Admin__Password: ${ADMIN_PASSWORD}
+
+      Email__Host: ${SMTP_HOST}
+      Email__Port: ${SMTP_PORT}
+      Email__User: ${SMTP_USER}
+      Email__Password: ${SMTP_PASSWORD}
+      Email__From: ${SMTP_FROM}
+      Email__RequireTls: "true"
+
+      ReverseProxy__KnownIp: "172.28.50.10"
+
+    networks:
+      - backend
+
+
+  web:
+    image: ghcr.io/${GH_OWNER}/photobooking-web:latest
+    restart: unless-stopped
+
+    networks:
+      - backend
+
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+
+    ports:
+      - "80:80"
+      - "443:443"
+
+    environment:
+      DOMAIN: ${DOMAIN}
+
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+    depends_on:
+      - api
+      - web
+
+    networks:
+      backend:
+        ipv4_address: 172.28.50.10
+
+
+networks:
+  backend:
+    ipam:
+      config:
+        - subnet: 172.28.50.0/24
+
+
+volumes:
+  sqldata:
+  caddy_data:
+  caddy_config:
