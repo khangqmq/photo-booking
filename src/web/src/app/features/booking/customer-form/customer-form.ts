@@ -1,17 +1,22 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ViewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { BookingApi } from '../../../core/booking.api';
 import { BookingState } from '../../../core/booking.state';
+import { TurnstileWidget } from '../../../shared/turnstile/turnstile';
 
 @Component({
   selector: 'app-customer-form',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, TurnstileWidget],
   templateUrl: './customer-form.html',
 })
 export class CustomerForm {
+  turnstileToken = signal('');
+
+  @ViewChild(TurnstileWidget)
+  turnstile?: TurnstileWidget;
   state = inject(BookingState);
   private api = inject(BookingApi);
   private router = inject(Router);
@@ -48,19 +53,25 @@ export class CustomerForm {
     if (!this.state.ready()) {
       return;
     }
+    if (!this.turnstileToken()) {
+      this.error.set(
+        'Vui lòng hoàn thành xác minh CAPTCHA.'
+      );
+      return;
+    }
 
     const v = this.form.getRawValue();
     this.submitting.set(true);
     this.error.set(null);
 
-    this.api
-      .create({
+    this.api.create({
         serviceId: this.state.service()!.id,
         startUtc: this.state.slot()!,
         customerName: v.customerName,
         customerEmail: v.customerEmail,
         customerPhone: v.customerPhone,
         note: v.note || null,
+        turnstileToken: this.turnstileToken(),
       })
       .subscribe({
         next: (booking) => {
@@ -69,6 +80,7 @@ export class CustomerForm {
         },
         error: (e: HttpErrorResponse) => {
           this.submitting.set(false);
+          this.turnstile?.reset();
 
           if (e.status === 409) {
             // Có người vừa đặt trước: bỏ giờ đã chọn và tải lại danh sách

@@ -3,8 +3,13 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 public record CreateBookingRequest(
-    int ServiceId, DateTime StartUtc,
-    string CustomerName, string CustomerEmail, string CustomerPhone, string? Note);
+    int ServiceId,
+    DateTime StartUtc,
+    string CustomerName,
+    string CustomerEmail,
+    string CustomerPhone,
+    string? Note,
+    string? TurnstileToken = null);
 
 public class BookingService(AppDbContext db, AvailabilityService availability, TimeProvider clock, IConfiguration config)
 {

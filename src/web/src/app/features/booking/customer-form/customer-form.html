@@ -11,36 +11,33 @@
 
     <div>
       <label for="name" class="mb-1 block text-sm font-semibold text-gray-700">Họ tên</label>
-      <input id="name" type="text" formControlName="customerName" autocomplete="name"
-             class="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none
+      <input id="name" type="text" formControlName="customerName" autocomplete="name" class="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none
                     focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-             [attr.aria-invalid]="invalid('customerName')" />
+        [attr.aria-invalid]="invalid('customerName')" />
       @if (invalid('customerName')) {
-        <p role="alert" class="mt-1 text-sm text-red-700">Vui lòng nhập họ tên (tối đa 100 ký tự).</p>
+      <p role="alert" class="mt-1 text-sm text-red-700">Vui lòng nhập họ tên (tối đa 100 ký tự).</p>
       }
     </div>
 
     <div>
       <label for="email" class="mb-1 block text-sm font-semibold text-gray-700">Email</label>
-      <input id="email" type="email" formControlName="customerEmail" autocomplete="email"
-             class="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none
+      <input id="email" type="email" formControlName="customerEmail" autocomplete="email" class="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none
                     focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-             [attr.aria-invalid]="invalid('customerEmail')" />
+        [attr.aria-invalid]="invalid('customerEmail')" />
       @if (invalid('customerEmail')) {
-        <p role="alert" class="mt-1 text-sm text-red-700">Email chưa hợp lệ.</p>
+      <p role="alert" class="mt-1 text-sm text-red-700">Email chưa hợp lệ.</p>
       }
     </div>
 
     <div>
       <label for="phone" class="mb-1 block text-sm font-semibold text-gray-700">Số điện thoại</label>
-      <input id="phone" type="tel" formControlName="customerPhone" autocomplete="tel"
-             class="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none
+      <input id="phone" type="tel" formControlName="customerPhone" autocomplete="tel" class="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none
                     focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-             [attr.aria-invalid]="invalid('customerPhone')" />
+        [attr.aria-invalid]="invalid('customerPhone')" />
       @if (invalid('customerPhone')) {
-        <p role="alert" class="mt-1 text-sm text-red-700">
-          Số điện thoại chưa hợp lệ (ví dụ 0901234567).
-        </p>
+      <p role="alert" class="mt-1 text-sm text-red-700">
+        Số điện thoại chưa hợp lệ (ví dụ 0901234567).
+      </p>
       }
     </div>
 
@@ -48,21 +45,22 @@
       <label for="note" class="mb-1 block text-sm font-semibold text-gray-700">
         Ghi chú (không bắt buộc)
       </label>
-      <textarea id="note" formControlName="note" rows="3" maxlength="500"
-                class="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none
+      <textarea id="note" formControlName="note" rows="3" maxlength="500" class="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none
                        focus:border-blue-500 focus:ring-2 focus:ring-blue-200"></textarea>
     </div>
-
+    <div class="my-4">
+      <app-turnstile (tokenChange)="turnstileToken.set($event)">
+      </app-turnstile>
+    </div>
     @if (error()) {
-      <p role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">
-        {{ error() }}
-      </p>
+    <p role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">
+      {{ error() }}
+    </p>
     }
 
-    <button type="submit"
-            class="rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white transition
+    <button type="submit" class="rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white transition
                    hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-            [disabled]="submitting() || !state.ready()">
+      [disabled]="submitting() || !state.ready() || !turnstileToken()">
       {{ submitting() ? 'Đang gửi...' : 'Đặt lịch' }}
     </button>
 

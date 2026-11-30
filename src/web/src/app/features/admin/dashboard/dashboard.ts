@@ -1,10 +1,19 @@
+
 import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
+
 import { AdminApi } from '../../../core/admin.api';
 import { AdminBookingDto } from '../../../core/models/admin.model';
 import { statusClass, statusLabel } from '../../../core/booking-status';
-import { addDays, dateInVietnam, dayLabelVi, todayInVietnam } from '../../../core/date-utils';
+
+import {
+  addDays,
+  dateInVietnam,
+  dayLabelVi,
+  todayInVietnam,
+} from '../../../core/date-utils';
+
 import { problemMessage } from '../../../core/http-utils';
 
 @Component({
@@ -15,9 +24,30 @@ import { problemMessage } from '../../../core/http-utils';
 export class Dashboard {
   private api = inject(AdminApi);
 
+  // -------------------- Phân trang --------------------
+
+  page = signal(1);
+  readonly pageSize = 20;
+
+  previousPage(): void {
+    this.page.update((p) => Math.max(1, p - 1));
+  }
+
+  nextPage(): void {
+    const count = this.bookings.value()?.length ?? 0;
+
+    if (count === this.pageSize) {
+      this.page.update((p) => p + 1);
+    }
+  }
+
+  // -------------------- Bộ lọc --------------------
+
   from = signal(todayInVietnam());
   to = signal(addDays(todayInVietnam(), 6));
   status = signal('');
+
+  // -------------------- Trạng thái UI --------------------
 
   busyId = signal<string | null>(null);
   message = signal<string | null>(null);
@@ -26,73 +56,157 @@ export class Dashboard {
   statusClass = statusClass;
   dayLabel = dayLabelVi;
 
+  // -------------------- Lấy danh sách booking --------------------
+
   bookings = httpResource<AdminBookingDto[]>(() => {
-    const p = new URLSearchParams({ from: this.from(), to: this.to() });
-    if (this.status()) p.set('status', this.status());
-    return '/api/admin/bookings?' + p.toString();
+    const params = new URLSearchParams({
+      from: this.from(),
+      to: this.to(),
+    });
+
+    params.set('page', String(this.page()));
+    params.set('pageSize', String(this.pageSize));
+
+    if (this.status()) {
+      params.set('status', this.status());
+    }
+
+    return '/api/admin/bookings?' + params.toString();
   });
 
-  // Nhóm đơn theo ngày (giờ Việt Nam)
+  // -------------------- Nhóm booking theo ngày --------------------
+
   groups = computed(() => {
     const map = new Map<string, AdminBookingDto[]>();
-    for (const b of this.bookings.value() ?? []) {
-      const day = dateInVietnam(b.startUtc);
+
+    for (const booking of this.bookings.value() ?? []) {
+      const day = dateInVietnam(booking.startUtc);
+
       let list = map.get(day);
+
       if (!list) {
         list = [];
         map.set(day, list);
       }
-      list.push(b);
+
+      list.push(booking);
     }
-    return [...map.entries()].map(([day, items]) => ({ day, items }));
+
+    return [...map.entries()].map(([day, items]) => ({
+      day,
+      items,
+    }));
   });
 
-  setFrom(e: Event) {
-    const v = (e.target as HTMLInputElement).value;
-    if (!v) return;
-    this.from.set(v);
-    if (this.to() < v) this.to.set(v);
+  // -------------------- Đổi ngày bắt đầu --------------------
+
+  setFrom(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+
+    if (!value) return;
+
+    this.page.set(1);
+    this.from.set(value);
+
+    if (this.to() < value) {
+      this.to.set(value);
+    }
   }
 
-  setTo(e: Event) {
-    const v = (e.target as HTMLInputElement).value;
-    if (!v) return;
-    this.to.set(v);
-    if (this.from() > v) this.from.set(v);
+  // -------------------- Đổi ngày kết thúc --------------------
+
+  setTo(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+
+    if (!value) return;
+
+    this.page.set(1);
+    this.to.set(value);
+
+    if (this.from() > value) {
+      this.from.set(value);
+    }
   }
 
-  setStatus(e: Event) {
-    this.status.set((e.target as HTMLSelectElement).value);
+  // -------------------- Lọc trạng thái --------------------
+
+  setStatus(event: Event): void {
+    this.page.set(1);
+
+    this.status.set(
+      (event.target as HTMLSelectElement).value
+    );
   }
 
-  setRange(days: number) {
+  // -------------------- Chọn nhanh khoảng ngày --------------------
+
+  setRange(days: number): void {
+    this.page.set(1);
     this.from.set(todayInVietnam());
     this.to.set(addDays(todayInVietnam(), days));
   }
 
-  confirm(b: AdminBookingDto) {
-    this.busyId.set(b.id);
+  // -------------------- Xác nhận booking --------------------
+
+  confirm(booking: AdminBookingDto): void {
+    this.busyId.set(booking.id);
     this.message.set(null);
-    this.api.confirmBooking(b.id, b.version).subscribe({
-      next: () => this.finish('Đã xác nhận đơn của ' + b.customerName + '.'),
-      error: (e: HttpErrorResponse) => this.finish(problemMessage(e)),
-    });
+
+    this.api
+      .confirmBooking(booking.id, booking.version)
+      .subscribe({
+        next: () => {
+          this.finish(
+            'Đã xác nhận đơn của ' + booking.customerName + '.'
+          );
+        },
+
+        error: (error: HttpErrorResponse) => {
+          this.finish(problemMessage(error));
+        },
+      });
   }
 
-  cancel(b: AdminBookingDto) {
-    const reason = prompt('Lý do hủy (không bắt buộc, sẽ gửi cho khách):');
-    if (reason === null) return; // bấm Hủy bỏ hộp thoại
-    this.busyId.set(b.id);
+  // -------------------- Hủy booking --------------------
+
+  cancel(booking: AdminBookingDto): void {
+    const reason = prompt(
+      'Lý do hủy (không bắt buộc, sẽ gửi cho khách):'
+    );
+
+    if (reason === null) {
+      return;
+    }
+
+    this.busyId.set(booking.id);
     this.message.set(null);
-    this.api.cancelBooking(b.id, b.version, reason).subscribe({
-      next: () => this.finish('Đã hủy đơn của ' + b.customerName + '.'),
-      error: (e: HttpErrorResponse) => this.finish(problemMessage(e)),
-    });
+
+    this.api
+      .cancelBooking(
+        booking.id,
+        booking.version,
+        reason
+      )
+      .subscribe({
+        next: () => {
+          this.finish(
+            'Đã hủy đơn của ' + booking.customerName + '.'
+          );
+        },
+
+        error: (error: HttpErrorResponse) => {
+          this.finish(problemMessage(error));
+        },
+      });
   }
 
-  private finish(msg: string) {
+  // -------------------- Hoàn tất thao tác --------------------
+
+  private finish(message: string): void {
     this.busyId.set(null);
-    this.message.set(msg);
-    this.bookings.reload(); // luôn tải lại để lấy version mới nhất
+    this.message.set(message);
+
+    // Lấy lại danh sách cùng phiên bản dữ liệu mới.
+    this.bookings.reload();
   }
 }

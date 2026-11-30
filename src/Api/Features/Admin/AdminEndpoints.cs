@@ -1,168 +1,466 @@
+
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
 
-public record AdminServiceDto(int Id, string Name, string Description,
-    int DurationMinutes, decimal Price, bool IsActive);
-public record AdminServiceRequest(string Name, string? Description,
-    int DurationMinutes, decimal Price, bool IsActive);
-public record AdminBookingDto(Guid Id, string ServiceName, DateTime StartUtc, DateTime EndUtc,
-    string Status, string CustomerName, string CustomerEmail, string CustomerPhone,
-    string? Note, string Version);
-public record BookingActionRequest(string Version, string? Reason);
-public record WorkingHourDto(int Day, string Start, string End);   // Day: 0 = Chủ nhật
-public record TimeOffRequest(DateOnly FromDate, DateOnly ToDate, string? Reason);
-public record TimeOffDto(int Id, DateOnly FromDate, DateOnly ToDate, string Reason);
-public record TimeOffResult(TimeOffDto TimeOff, List<AdminBookingDto> Conflicts);
+// ==================== DTO ====================
+
+public record AdminServiceDto(
+    int Id,
+    string Name,
+    string Description,
+    int DurationMinutes,
+    decimal Price,
+    bool IsActive);
+
+public record AdminServiceRequest(
+    string Name,
+    string? Description,
+    int DurationMinutes,
+    decimal Price,
+    bool IsActive);
+
+public record AdminBookingDto(
+    Guid Id,
+    string ServiceName,
+    DateTime StartUtc,
+    DateTime EndUtc,
+    string Status,
+    string CustomerName,
+    string CustomerEmail,
+    string CustomerPhone,
+    string? Note,
+    string Version);
+
+public record BookingActionRequest(
+    string Version,
+    string? Reason);
+
+public record WorkingHourDto(
+    int Day,
+    string Start,
+    string End);
+
+public record TimeOffRequest(
+    DateOnly FromDate,
+    DateOnly ToDate,
+    string? Reason);
+
+public record TimeOffDto(
+    int Id,
+    DateOnly FromDate,
+    DateOnly ToDate,
+    string Reason);
+
+public record TimeOffResult(
+    TimeOffDto TimeOff,
+    List<AdminBookingDto> Conflicts);
+
+// ==================== ADMIN ENDPOINTS ====================
 
 public static class AdminEndpoints
 {
-    static readonly TimeZoneInfo Vn = TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh");
+    static readonly TimeZoneInfo Vn =
+        TimeZoneInfo.FindSystemTimeZoneById(
+            "Asia/Ho_Chi_Minh");
 
-    public static void MapAdminEndpoints(this WebApplication app)
+    public static void MapAdminEndpoints(
+        this WebApplication app)
     {
-        var admin = app.MapGroup("/api/admin").RequireAuthorization("Admin");
+        var admin = app
+            .MapGroup("/api/admin")
+            .RequireAuthorization("Admin")
+            .AddEndpointFilter<CsrfFilter>();
+
         MapServices(admin);
         MapBookings(admin);
         MapWorkingHours(admin);
         MapTimeOff(admin);
     }
 
-    // ---------------------------------------------------------------- Gói chụp
+    // ==================== SERVICES ====================
+
     static void MapServices(RouteGroupBuilder g)
     {
-        g.MapGet("/services", async (AppDbContext db, CancellationToken ct) =>
-            Results.Ok(await db.Services.AsNoTracking().OrderBy(s => s.Id)
-                .Select(s => new AdminServiceDto(s.Id, s.Name, s.Description,
-                    s.DurationMinutes, s.Price, s.IsActive))
-                .ToListAsync(ct)));
+        // GET: Danh sách gói chụp.
+        g.MapGet("/services",
+            async (
+                AppDbContext db,
+                CancellationToken ct) =>
+            {
+                var services = await db.Services
+                    .AsNoTracking()
+                    .OrderBy(s => s.Id)
+                    .Select(s => new AdminServiceDto(
+                        s.Id,
+                        s.Name,
+                        s.Description,
+                        s.DurationMinutes,
+                        s.Price,
+                        s.IsActive))
+                    .ToListAsync(ct);
 
-        g.MapPost("/services", async (AdminServiceRequest r, AppDbContext db, CancellationToken ct) =>
-        {
-            if (ValidateService(r) is { } errors) return Results.ValidationProblem(errors);
-            var s = new Service { Name = r.Name.Trim() };
-            ApplyService(s, r);
-            db.Services.Add(s);
-            await db.SaveChangesAsync(ct);
-            return Results.Created("/api/admin/services/" + s.Id, ToServiceDto(s));
-        });
+                return Results.Ok(services);
+            });
 
-        g.MapPut("/services/{id:int}", async (int id, AdminServiceRequest r,
-            AppDbContext db, CancellationToken ct) =>
-        {
-            if (ValidateService(r) is { } errors) return Results.ValidationProblem(errors);
-            var s = await db.Services.FindAsync([id], ct);
-            if (s is null) return Results.NotFound();
-            ApplyService(s, r);
-            await db.SaveChangesAsync(ct);
-            return Results.Ok(ToServiceDto(s));
-        });
+        // POST: Tạo gói chụp.
+        g.MapPost("/services",
+            async (
+                AdminServiceRequest request,
+                AppDbContext db,
+                HybridCache cache,
+                CancellationToken ct) =>
+            {
+                if (ValidateService(request) is { } errors)
+                {
+                    return Results.ValidationProblem(errors);
+                }
+
+                var service = new Service
+                {
+                    Name = request.Name.Trim()
+                };
+
+                ApplyService(service, request);
+
+                db.Services.Add(service);
+
+                await db.SaveChangesAsync(ct);
+
+                // Xóa cache khi tạo gói mới.
+                await cache.RemoveAsync(
+                    "services:active",
+                    ct);
+
+                return Results.Created(
+                    "/api/admin/services/" + service.Id,
+                    ToServiceDto(service));
+            });
+
+        // PUT: Cập nhật gói chụp.
+        g.MapPut("/services/{id:int}",
+            async (
+                int id,
+                AdminServiceRequest request,
+                AppDbContext db,
+                HybridCache cache,
+                CancellationToken ct) =>
+            {
+                if (ValidateService(request) is { } errors)
+                {
+                    return Results.ValidationProblem(errors);
+                }
+
+                var service = await db.Services.FindAsync(
+                    [id],
+                    ct);
+
+                if (service is null)
+                {
+                    return Results.NotFound();
+                }
+
+                ApplyService(service, request);
+
+                await db.SaveChangesAsync(ct);
+
+                // Xóa cache khi cập nhật gói.
+                await cache.RemoveAsync(
+                    "services:active",
+                    ct);
+
+                return Results.Ok(ToServiceDto(service));
+            });
     }
 
-    static Dictionary<string, string[]>? ValidateService(AdminServiceRequest r)
+    // ==================== VALIDATE SERVICE ====================
+
+    static Dictionary<string, string[]>? ValidateService(
+        AdminServiceRequest request)
     {
-        var e = new Dictionary<string, string[]>();
+        var errors = new Dictionary<string, string[]>();
+
         var step = AvailabilityService.StepMinutes;
-        if (string.IsNullOrWhiteSpace(r.Name) || r.Name.Trim().Length > 100)
-            e["name"] = ["Tên gói bắt buộc, tối đa 100 ký tự."];
-        if (r.Description is { Length: > 500 })
-            e["description"] = ["Mô tả tối đa 500 ký tự."];
-        if (r.DurationMinutes < step || r.DurationMinutes > 480 || r.DurationMinutes % step != 0)
-            e["durationMinutes"] = [$"Thời lượng phải là bội số của {step} phút, tối đa 480 phút."];
-        if (r.Price < 0)
-            e["price"] = ["Giá không được âm."];
-        return e.Count > 0 ? e : null;
+
+        if (string.IsNullOrWhiteSpace(request.Name) ||
+            request.Name.Trim().Length > 100)
+        {
+            errors["name"] =
+                ["Tên gói bắt buộc, tối đa 100 ký tự."];
+        }
+
+        if (request.Description is { Length: > 500 })
+        {
+            errors["description"] =
+                ["Mô tả tối đa 500 ký tự."];
+        }
+
+        if (
+            request.DurationMinutes < step ||
+            request.DurationMinutes > 480 ||
+            request.DurationMinutes % step != 0)
+        {
+            errors["durationMinutes"] =
+            [
+                $"Thời lượng phải là bội số của {step} phút, tối đa 480 phút."
+            ];
+        }
+
+        if (request.Price < 0)
+        {
+            errors["price"] =
+                ["Giá không được âm."];
+        }
+
+        return errors.Count > 0 ? errors : null;
     }
 
-    static void ApplyService(Service s, AdminServiceRequest r)
+    static void ApplyService(
+        Service service,
+        AdminServiceRequest request)
     {
-        s.Name = r.Name.Trim();
-        s.Description = r.Description?.Trim() ?? "";
-        s.DurationMinutes = r.DurationMinutes;
-        s.Price = r.Price;
-        s.IsActive = r.IsActive;
+        service.Name = request.Name.Trim();
+        service.Description =
+            request.Description?.Trim() ?? "";
+        service.DurationMinutes = request.DurationMinutes;
+        service.Price = request.Price;
+        service.IsActive = request.IsActive;
     }
 
-    static AdminServiceDto ToServiceDto(Service s) =>
-        new(s.Id, s.Name, s.Description, s.DurationMinutes, s.Price, s.IsActive);
+    static AdminServiceDto ToServiceDto(Service service) =>
+        new(
+            service.Id,
+            service.Name,
+            service.Description,
+            service.DurationMinutes,
+            service.Price,
+            service.IsActive);
 
-    // ------------------------------------------------------------------- Đơn
+    // ==================== BOOKINGS ====================
+
     static void MapBookings(RouteGroupBuilder g)
     {
-        g.MapGet("/bookings", async (DateOnly from, DateOnly to, string? status,
-            AppDbContext db, CancellationToken ct) =>
-        {
-            if (to < from || to.DayNumber - from.DayNumber > 92)
-                return Results.Problem("Khoảng ngày không hợp lệ (tối đa 92 ngày).", statusCode: 400);
+        // GET: Danh sách booking có phân trang.
+        g.MapGet("/bookings",
+            async (
+                DateOnly from,
+                DateOnly to,
+                string? status,
+                int? page,
+                int? pageSize,
+                AppDbContext db,
+                CancellationToken ct) =>
+            {
+                // Kiểm tra khoảng ngày.
+                if (to < from ||
+                    to.DayNumber - from.DayNumber > 92)
+                {
+                    return Results.Problem(
+                        "Khoảng ngày không hợp lệ (tối đa 92 ngày).",
+                        statusCode: 400);
+                }
 
-            var fromUtc = AvailabilityService.ToUtc(from, TimeSpan.Zero);
-            var toUtc = AvailabilityService.ToUtc(to.AddDays(1), TimeSpan.Zero);
+                // Chuyển thời gian Việt Nam sang UTC.
+                var fromUtc = AvailabilityService.ToUtc(
+                    from,
+                    TimeSpan.Zero);
 
-            var q = db.Bookings.AsNoTracking().Include(b => b.Service)
-                .Where(b => b.StartUtc >= fromUtc && b.StartUtc < toUtc);
-            if (Enum.TryParse<BookingStatus>(status, out var st))
-                q = q.Where(b => b.Status == st);
+                var toUtc = AvailabilityService.ToUtc(
+                    to.AddDays(1),
+                    TimeSpan.Zero);
 
-            var list = await q.OrderBy(b => b.StartUtc).ToListAsync(ct);
-            return Results.Ok(list.Select(b => ToBookingDto(b)).ToList());
-        });
+                // Truy vấn chỉ đọc.
+                var query = db.Bookings
+                    .AsNoTracking()
+                    .Include(b => b.Service)
+                    .Where(b =>
+                        b.StartUtc >= fromUtc &&
+                        b.StartUtc < toUtc);
 
-        g.MapPost("/bookings/{id:guid}/confirm", async (Guid id, BookingActionRequest r,
-            AppDbContext db, CancellationToken ct) =>
-        {
-            var b = await db.Bookings.Include(x => x.Service)
-                .FirstOrDefaultAsync(x => x.Id == id, ct);
-            if (b is null) return Results.NotFound();
-            if (!TrySetVersion(db, b, r.Version))
-                return Results.Problem("Phiên bản dữ liệu không hợp lệ.", statusCode: 400);
-            if (b.Status != BookingStatus.Pending)
-                return Results.Problem("Chỉ xác nhận được đơn đang chờ xác nhận.", statusCode: 409);
+                // Lọc trạng thái.
+                if (Enum.TryParse<BookingStatus>(
+                    status,
+                    out var bookingStatus))
+                {
+                    query = query.Where(
+                        b => b.Status == bookingStatus);
+                }
 
-            b.Status = BookingStatus.Confirmed;
-            QueueEmail(db, b, "Lịch chụp hình của bạn đã được xác nhận",
-                "Studio đã xác nhận lịch chụp của bạn. Hẹn gặp bạn đúng giờ nhé.");
-            return await SaveAsync(db, b, ct);
-        });
+                // Thông số phân trang.
+                var currentPage = Math.Max(page ?? 1, 1);
 
-        g.MapPost("/bookings/{id:guid}/cancel", async (Guid id, BookingActionRequest r,
-            AppDbContext db, CancellationToken ct) =>
-        {
-            var b = await db.Bookings.Include(x => x.Service).Include(x => x.Slots)
-                .FirstOrDefaultAsync(x => x.Id == id, ct);
-            if (b is null) return Results.NotFound();
-            if (!TrySetVersion(db, b, r.Version))
-                return Results.Problem("Phiên bản dữ liệu không hợp lệ.", statusCode: 400);
-            if (b.Status is BookingStatus.Cancelled or BookingStatus.Completed)
-                return Results.Problem("Đơn này không thể hủy.", statusCode: 409);
+                var size = Math.Clamp(
+                    pageSize ?? 20,
+                    1,
+                    100);
 
-            b.Status = BookingStatus.Cancelled;
-            db.BookingSlots.RemoveRange(b.Slots);   // nhả các ô giờ đã giữ
+                // Phân trang bằng Skip và Take.
+                var bookings = await query
+                    .OrderBy(b => b.StartUtc)
+                    .ThenBy(b => b.Id)
+                    .Skip((currentPage - 1) * size)
+                    .Take(size)
+                    .ToListAsync(ct);
 
-            var reason = (r.Reason ?? "").Trim();
-            if (reason.Length > 200) reason = reason[..200];
-            QueueEmail(db, b, "Lịch chụp hình đã bị hủy",
-                "Rất tiếc, lịch chụp của bạn đã bị hủy." + (reason == "" ? "" : " Lý do: " + reason));
-            return await SaveAsync(db, b, ct);
-        });
+                var result = bookings
+                    .Select(b => ToBookingDto(b))
+                    .ToList();
+
+                return Results.Ok(result);
+            });
+
+        // POST: Xác nhận booking.
+        g.MapPost("/bookings/{id:guid}/confirm",
+            async (
+                Guid id,
+                BookingActionRequest request,
+                AppDbContext db,
+                CancellationToken ct) =>
+            {
+                var booking = await db.Bookings
+                    .Include(b => b.Service)
+                    .FirstOrDefaultAsync(
+                        b => b.Id == id,
+                        ct);
+
+                if (booking is null)
+                {
+                    return Results.NotFound();
+                }
+
+                if (!TrySetVersion(
+                    db,
+                    booking,
+                    request.Version))
+                {
+                    return Results.Problem(
+                        "Phiên bản dữ liệu không hợp lệ.",
+                        statusCode: 400);
+                }
+
+                if (booking.Status != BookingStatus.Pending)
+                {
+                    return Results.Problem(
+                        "Chỉ xác nhận được đơn đang chờ xác nhận.",
+                        statusCode: 409);
+                }
+
+                booking.Status = BookingStatus.Confirmed;
+
+                QueueEmail(
+                    db,
+                    booking,
+                    "Lịch chụp hình của bạn đã được xác nhận",
+                    "Studio đã xác nhận lịch chụp của bạn. Hẹn gặp bạn đúng giờ nhé.");
+
+                return await SaveAsync(
+                    db,
+                    booking,
+                    ct);
+            });
+
+        // POST: Hủy booking.
+        g.MapPost("/bookings/{id:guid}/cancel",
+            async (
+                Guid id,
+                BookingActionRequest request,
+                AppDbContext db,
+                CancellationToken ct) =>
+            {
+                var booking = await db.Bookings
+                    .Include(b => b.Service)
+                    .Include(b => b.Slots)
+                    .FirstOrDefaultAsync(
+                        b => b.Id == id,
+                        ct);
+
+                if (booking is null)
+                {
+                    return Results.NotFound();
+                }
+
+                if (!TrySetVersion(
+                    db,
+                    booking,
+                    request.Version))
+                {
+                    return Results.Problem(
+                        "Phiên bản dữ liệu không hợp lệ.",
+                        statusCode: 400);
+                }
+
+                if (booking.Status is
+                    BookingStatus.Cancelled or
+                    BookingStatus.Completed)
+                {
+                    return Results.Problem(
+                        "Đơn này không thể hủy.",
+                        statusCode: 409);
+                }
+
+                booking.Status = BookingStatus.Cancelled;
+
+                // Giải phóng các slot đã giữ.
+                db.BookingSlots.RemoveRange(booking.Slots);
+
+                var reason = (request.Reason ?? "").Trim();
+
+                if (reason.Length > 200)
+                {
+                    reason = reason[..200];
+                }
+
+                QueueEmail(
+                    db,
+                    booking,
+                    "Lịch chụp hình đã bị hủy",
+                    "Rất tiếc, lịch chụp của bạn đã bị hủy." +
+                    (reason == "" ? "" : " Lý do: " + reason));
+
+                return await SaveAsync(
+                    db,
+                    booking,
+                    ct);
+            });
     }
 
-    // Dùng rowversion đã đọc ở giao diện làm giá trị gốc để phát hiện sửa đồng thời
-    static bool TrySetVersion(AppDbContext db, Booking b, string? version)
+    // ==================== CONCURRENCY ====================
+
+    static bool TrySetVersion(
+        AppDbContext db,
+        Booking booking,
+        string? version)
     {
-        if (string.IsNullOrEmpty(version)) return false;
+        if (string.IsNullOrEmpty(version))
+        {
+            return false;
+        }
+
         try
         {
-            db.Entry(b).Property(x => x.Version).OriginalValue = Convert.FromBase64String(version);
+            db.Entry(booking)
+                .Property(b => b.Version)
+                .OriginalValue = Convert.FromBase64String(version);
+
             return true;
         }
-        catch (FormatException) { return false; }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 
-    static async Task<IResult> SaveAsync(AppDbContext db, Booking b, CancellationToken ct)
+    static async Task<IResult> SaveAsync(
+        AppDbContext db,
+        Booking booking,
+        CancellationToken ct)
     {
         try
         {
             await db.SaveChangesAsync(ct);
-            return Results.Ok(ToBookingDto(b));
+
+            return Results.Ok(
+                ToBookingDto(booking));
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -172,103 +470,229 @@ public static class AdminEndpoints
         }
     }
 
-    static void QueueEmail(AppDbContext db, Booking b, string subject, string message)
+    // ==================== EMAIL ====================
+
+    static void QueueEmail(
+        AppDbContext db,
+        Booking booking,
+        string subject,
+        string message)
     {
-        var when = TimeZoneInfo.ConvertTimeFromUtc(b.StartUtc, Vn).ToString("dd/MM/yyyy HH:mm");
+        var when = TimeZoneInfo.ConvertTimeFromUtc(
+            booking.StartUtc,
+            Vn).ToString("dd/MM/yyyy HH:mm");
+
         var body =
-            $"<p>Xin chào {WebUtility.HtmlEncode(b.CustomerName)},</p>" +
+            $"<p>Xin chào {WebUtility.HtmlEncode(booking.CustomerName)},</p>" +
             $"<p>{WebUtility.HtmlEncode(message)}</p>" +
-            $"<p><strong>{WebUtility.HtmlEncode(b.Service.Name)}</strong><br/>Thời gian: {when}</p>";
-        db.EmailOutbox.Add(new EmailOutbox { To = b.CustomerEmail, Subject = subject, Body = body });
+            $"<p><strong>{WebUtility.HtmlEncode(booking.Service.Name)}</strong>" +
+            $"<br/>Thời gian: {when}</p>";
+
+        db.EmailOutbox.Add(new EmailOutbox
+        {
+            To = booking.CustomerEmail,
+            Subject = subject,
+            Body = body
+        });
     }
 
-    static AdminBookingDto ToBookingDto(Booking b) =>
-        new(b.Id, b.Service.Name, b.StartUtc, b.EndUtc, b.Status.ToString(),
-            b.CustomerName, b.CustomerEmail, b.CustomerPhone, b.Note,
-            Convert.ToBase64String(b.Version));
+    static AdminBookingDto ToBookingDto(
+        Booking booking) =>
+        new(
+            booking.Id,
+            booking.Service.Name,
+            booking.StartUtc,
+            booking.EndUtc,
+            booking.Status.ToString(),
+            booking.CustomerName,
+            booking.CustomerEmail,
+            booking.CustomerPhone,
+            booking.Note,
+            Convert.ToBase64String(booking.Version));
 
-    // ---------------------------------------------------------- Giờ làm việc
+    // ==================== WORKING HOURS ====================
+
     static void MapWorkingHours(RouteGroupBuilder g)
     {
-        g.MapGet("/working-hours", async (AppDbContext db, CancellationToken ct) =>
-        {
-            var list = await db.WorkingHours.AsNoTracking()
-                .OrderBy(w => w.Day).ThenBy(w => w.Start).ToListAsync(ct);
-            return Results.Ok(list.Select(w =>
-                new WorkingHourDto((int)w.Day, w.Start.ToString("HH:mm"), w.End.ToString("HH:mm"))));
-        });
-
-        // Thay toàn bộ giờ làm việc; mỗi ngày tối đa một khoảng giờ
-        g.MapPut("/working-hours", async (List<WorkingHourDto> rows,
-            AppDbContext db, CancellationToken ct) =>
-        {
-            var parsed = new List<WorkingHour>();
-            foreach (var r in rows)
+        // GET: Danh sách giờ làm việc.
+        g.MapGet("/working-hours",
+            async (
+                AppDbContext db,
+                CancellationToken ct) =>
             {
-                if (r.Day is < 0 or > 6
-                    || !TimeOnly.TryParseExact(r.Start, "HH:mm", out var s)
-                    || !TimeOnly.TryParseExact(r.End, "HH:mm", out var e)
-                    || s >= e)
-                    return Results.Problem(
-                        "Giờ làm việc không hợp lệ: giờ mở phải sớm hơn giờ đóng (định dạng HH:mm).",
-                        statusCode: 400);
-                parsed.Add(new WorkingHour { Day = (DayOfWeek)r.Day, Start = s, End = e });
-            }
-            if (parsed.GroupBy(p => p.Day).Any(x => x.Count() > 1))
-                return Results.Problem("Mỗi ngày chỉ được một khoảng giờ.", statusCode: 400);
+                var hours = await db.WorkingHours
+                    .AsNoTracking()
+                    .OrderBy(w => w.Day)
+                    .ThenBy(w => w.Start)
+                    .ToListAsync(ct);
 
-            db.WorkingHours.RemoveRange(await db.WorkingHours.ToListAsync(ct));
-            db.WorkingHours.AddRange(parsed);
-            await db.SaveChangesAsync(ct);
-            return Results.NoContent();
-        });
+                var result = hours.Select(w =>
+                    new WorkingHourDto(
+                        (int)w.Day,
+                        w.Start.ToString("HH:mm"),
+                        w.End.ToString("HH:mm")));
+
+                return Results.Ok(result);
+            });
+
+        // PUT: Cập nhật giờ làm việc.
+        g.MapPut("/working-hours",
+            async (
+                List<WorkingHourDto> rows,
+                AppDbContext db,
+                CancellationToken ct) =>
+            {
+                var parsed = new List<WorkingHour>();
+
+                foreach (var row in rows)
+                {
+                    if (
+                        row.Day is < 0 or > 6 ||
+                        !TimeOnly.TryParseExact(
+                            row.Start, "HH:mm", out var start) ||
+                        !TimeOnly.TryParseExact(
+                            row.End, "HH:mm", out var end) ||
+                        start >= end)
+                    {
+                        return Results.Problem(
+                            "Giờ làm việc không hợp lệ: giờ mở phải sớm hơn giờ đóng (định dạng HH:mm).",
+                            statusCode: 400);
+                    }
+
+                    parsed.Add(new WorkingHour
+                    {
+                        Day = (DayOfWeek)row.Day,
+                        Start = start,
+                        End = end
+                    });
+                }
+
+                if (parsed
+                    .GroupBy(w => w.Day)
+                    .Any(group => group.Count() > 1))
+                {
+                    return Results.Problem(
+                        "Mỗi ngày chỉ được một khoảng giờ.",
+                        statusCode: 400);
+                }
+
+                db.WorkingHours.RemoveRange(
+                    await db.WorkingHours.ToListAsync(ct));
+
+                db.WorkingHours.AddRange(parsed);
+
+                await db.SaveChangesAsync(ct);
+
+                return Results.NoContent();
+            });
     }
 
-    // -------------------------------------------------------------- Ngày nghỉ
+    // ==================== TIME OFF ====================
+
     static void MapTimeOff(RouteGroupBuilder g)
     {
-        g.MapGet("/time-off", async (AppDbContext db, CancellationToken ct) =>
-        {
-            var now = DateTime.UtcNow;
-            var list = await db.TimeOffs.AsNoTracking()
-                .Where(t => t.EndUtc > now).OrderBy(t => t.StartUtc).ToListAsync(ct);
-            return Results.Ok(list.Select(t => ToTimeOffDto(t)).ToList());
-        });
+        // GET: Danh sách ngày nghỉ.
+        g.MapGet("/time-off",
+            async (
+                AppDbContext db,
+                CancellationToken ct) =>
+            {
+                var now = DateTime.UtcNow;
 
-        // Không tự hủy đơn trùng: chỉ trả về danh sách để admin xử lý
-        g.MapPost("/time-off", async (TimeOffRequest r, AppDbContext db, CancellationToken ct) =>
-        {
-            if (r.ToDate < r.FromDate)
-                return Results.Problem("Ngày kết thúc phải từ ngày bắt đầu trở đi.", statusCode: 400);
+                var timeOffs = await db.TimeOffs
+                    .AsNoTracking()
+                    .Where(t => t.EndUtc > now)
+                    .OrderBy(t => t.StartUtc)
+                    .ToListAsync(ct);
 
-            var startUtc = AvailabilityService.ToUtc(r.FromDate, TimeSpan.Zero);
-            var endUtc = AvailabilityService.ToUtc(r.ToDate.AddDays(1), TimeSpan.Zero);
+                return Results.Ok(
+                    timeOffs.Select(t => ToTimeOffDto(t)).ToList());
+            });
 
-            var t = new TimeOff { StartUtc = startUtc, EndUtc = endUtc, Reason = (r.Reason ?? "").Trim() };
-            db.TimeOffs.Add(t);
-            await db.SaveChangesAsync(ct);
+        // POST: Thêm ngày nghỉ.
+        g.MapPost("/time-off",
+            async (
+                TimeOffRequest request,
+                AppDbContext db,
+                CancellationToken ct) =>
+            {
+                if (request.ToDate < request.FromDate)
+                {
+                    return Results.Problem(
+                        "Ngày kết thúc phải từ ngày bắt đầu trở đi.",
+                        statusCode: 400);
+                }
 
-            var conflicts = await db.Bookings.AsNoTracking().Include(b => b.Service)
-                .Where(b => b.Status != BookingStatus.Cancelled
-                         && b.StartUtc < endUtc && b.EndUtc > startUtc)
-                .OrderBy(b => b.StartUtc).ToListAsync(ct);
+                var startUtc = AvailabilityService.ToUtc(
+                    request.FromDate,
+                    TimeSpan.Zero);
 
-            return Results.Ok(new TimeOffResult(
-                ToTimeOffDto(t), conflicts.Select(b => ToBookingDto(b)).ToList()));
-        });
+                var endUtc = AvailabilityService.ToUtc(
+                    request.ToDate.AddDays(1),
+                    TimeSpan.Zero);
 
-        g.MapDelete("/time-off/{id:int}", async (int id, AppDbContext db, CancellationToken ct) =>
-        {
-            var t = await db.TimeOffs.FindAsync([id], ct);
-            if (t is null) return Results.NotFound();
-            db.TimeOffs.Remove(t);
-            await db.SaveChangesAsync(ct);
-            return Results.NoContent();
-        });
+                var timeOff = new TimeOff
+                {
+                    StartUtc = startUtc,
+                    EndUtc = endUtc,
+                    Reason = (request.Reason ?? "").Trim()
+                };
+
+                db.TimeOffs.Add(timeOff);
+
+                await db.SaveChangesAsync(ct);
+
+                // Tìm các booking bị ảnh hưởng.
+                var conflicts = await db.Bookings
+                    .AsNoTracking()
+                    .Include(b => b.Service)
+                    .Where(b =>
+                        b.Status != BookingStatus.Cancelled &&
+                        b.StartUtc < endUtc &&
+                        b.EndUtc > startUtc)
+                    .OrderBy(b => b.StartUtc)
+                    .ToListAsync(ct);
+
+                return Results.Ok(
+                    new TimeOffResult(
+                        ToTimeOffDto(timeOff),
+                        conflicts
+                            .Select(b => ToBookingDto(b))
+                            .ToList()));
+            });
+
+        // DELETE: Xóa ngày nghỉ.
+        g.MapDelete("/time-off/{id:int}",
+            async (
+                int id,
+                AppDbContext db,
+                CancellationToken ct) =>
+            {
+                var timeOff = await db.TimeOffs.FindAsync(
+                    [id],
+                    ct);
+
+                if (timeOff is null)
+                {
+                    return Results.NotFound();
+                }
+
+                db.TimeOffs.Remove(timeOff);
+
+                await db.SaveChangesAsync(ct);
+
+                return Results.NoContent();
+            });
     }
 
-    static TimeOffDto ToTimeOffDto(TimeOff t) => new(t.Id,
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(t.StartUtc, Vn)),
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(t.EndUtc.AddMinutes(-1), Vn)),
-        t.Reason);
+    static TimeOffDto ToTimeOffDto(TimeOff timeOff) =>
+        new(
+            timeOff.Id,
+            DateOnly.FromDateTime(
+                TimeZoneInfo.ConvertTimeFromUtc(
+                    timeOff.StartUtc, Vn)),
+            DateOnly.FromDateTime(
+                TimeZoneInfo.ConvertTimeFromUtc(
+                    timeOff.EndUtc.AddMinutes(-1), Vn)),
+            timeOff.Reason);
 }

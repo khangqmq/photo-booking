@@ -11,5 +11,8 @@ public class CreateBookingValidator : AbstractValidator<CreateBookingRequest>
         RuleFor(x => x.Note).MaximumLength(500);
         RuleFor(x => x.StartUtc).Must(d => d > DateTime.UtcNow)
             .WithMessage("Thời gian đặt phải ở tương lai");
+        RuleFor(x => x.TurnstileToken)
+            .NotEmpty()
+            .MaximumLength(2048);
     }
 }

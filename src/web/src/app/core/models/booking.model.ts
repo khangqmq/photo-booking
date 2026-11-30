@@ -13,6 +13,7 @@ export interface CreateBookingRequest {
   customerEmail: string;
   customerPhone: string;
   note: string | null;
+  turnstileToken: string;
 }
 
 export interface BookingDto {

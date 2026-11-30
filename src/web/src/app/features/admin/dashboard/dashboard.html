@@ -1,21 +1,57 @@
-<h1 class="mb-4 text-2xl font-bold text-gray-900">Đơn đặt lịch</h1>
 
-<!-- Bộ lọc -->
+<h1 class="mb-4 text-2xl font-bold text-gray-900">
+  Đơn đặt lịch
+</h1>
+
+<!-- ==================== BỘ LỌC ==================== -->
+
 <div class="mb-6 flex flex-wrap items-end gap-3 rounded-xl border bg-white p-4">
+
+  <!-- Ngày bắt đầu -->
   <div>
-    <label for="from" class="mb-1 block text-sm font-semibold text-gray-700">Từ ngày</label>
-    <input id="from" type="date" [value]="from()" (change)="setFrom($event)"
-           class="rounded-lg border border-gray-300 px-3 py-2" />
+    <label
+      for="from"
+      class="mb-1 block text-sm font-semibold text-gray-700">
+      Từ ngày
+    </label>
+
+    <input
+      id="from"
+      type="date"
+      [value]="from()"
+      (change)="setFrom($event)"
+      class="rounded-lg border border-gray-300 px-3 py-2" />
   </div>
+
+  <!-- Ngày kết thúc -->
   <div>
-    <label for="to" class="mb-1 block text-sm font-semibold text-gray-700">Đến ngày</label>
-    <input id="to" type="date" [value]="to()" (change)="setTo($event)"
-           class="rounded-lg border border-gray-300 px-3 py-2" />
+    <label
+      for="to"
+      class="mb-1 block text-sm font-semibold text-gray-700">
+      Đến ngày
+    </label>
+
+    <input
+      id="to"
+      type="date"
+      [value]="to()"
+      (change)="setTo($event)"
+      class="rounded-lg border border-gray-300 px-3 py-2" />
   </div>
+
+  <!-- Trạng thái -->
   <div>
-    <label for="status" class="mb-1 block text-sm font-semibold text-gray-700">Trạng thái</label>
-    <select id="status" (change)="setStatus($event)"
-            class="rounded-lg border border-gray-300 px-3 py-2">
+    <label
+      for="status"
+      class="mb-1 block text-sm font-semibold text-gray-700">
+      Trạng thái
+    </label>
+
+    <select
+      id="status"
+      (change)="setStatus($event)"
+      class="rounded-lg border border-gray-300 px-3 py-2">
+
       <option value="">Tất cả</option>
       <option value="Pending">Chờ xác nhận</option>
       <option value="Confirmed">Đã xác nhận</option>
@@ -23,31 +59,62 @@
       <option value="Completed">Đã hoàn thành</option>
     </select>
   </div>
+
+  <!-- Chọn nhanh ngày -->
   <div class="flex gap-2">
-    <button type="button" (click)="setRange(0)"
-            class="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">Hôm nay</button>
-    <button type="button" (click)="setRange(6)"
-            class="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">7 ngày tới</button>
-    <button type="button" (click)="setRange(29)"
-            class="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">30 ngày tới</button>
+
+    <button
+      type="button"
+      (click)="setRange(0)"
+      class="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">
+      Hôm nay
+    </button>
+
+    <button
+      type="button"
+      (click)="setRange(6)"
+      class="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">
+      7 ngày tới
+    </button>
+
+    <button
+      type="button"
+      (click)="setRange(29)"
+      class="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">
+      30 ngày tới
+    </button>
+
   </div>
 </div>
 
+<!-- ==================== THÔNG BÁO ==================== -->
+
 @if (message()) {
-  <p role="alert" class="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-blue-900">
+  <p
+    role="alert"
+    class="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-blue-900">
     {{ message() }}
   </p>
 }
 
+<!-- ==================== DANH SÁCH BOOKING ==================== -->
+
 @if (bookings.error()) {
 
-  <p role="alert" class="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">
-    Không tải được danh sách đơn. Nếu bạn vừa hết phiên đăng nhập, hãy đăng nhập lại.
+  <p
+    role="alert"
+    class="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">
+    Không tải được danh sách đơn.
+    Nếu phiên đăng nhập hết hạn, vui lòng đăng nhập lại.
   </p>
 
 } @else if (!bookings.hasValue()) {
 
-  <p class="text-gray-600" aria-live="polite">Đang tải...</p>
+  <p
+    class="text-gray-600"
+    aria-live="polite">
+    Đang tải danh sách đơn...
+  </p>
 
 } @else if (groups().length === 0) {
 
@@ -57,53 +124,135 @@
 
 } @else {
 
-  @for (g of groups(); track g.day) {
+  <!-- Nhóm theo ngày -->
+  @for (group of groups(); track group.day) {
+
     <section class="mb-6">
-      <h2 class="mb-2 text-lg font-bold capitalize text-gray-900">{{ dayLabel(g.day) }}</h2>
+
+      <h2 class="mb-2 text-lg font-bold capitalize text-gray-900">
+        {{ dayLabel(group.day) }}
+      </h2>
 
       <ul class="space-y-3">
-        @for (b of g.items; track b.id) {
+
+        @for (booking of group.items; track booking.id) {
+
           <li class="rounded-xl border bg-white p-4">
+
             <div class="flex flex-wrap items-start justify-between gap-3">
 
+              <!-- Thông tin booking -->
               <div>
+
                 <p class="text-lg font-semibold text-gray-900">
-                  {{ b.startUtc | date: 'HH:mm' : '+0700' }} –
-                  {{ b.endUtc | date: 'HH:mm' : '+0700' }}
-                  <span class="ml-2 rounded-full px-2 py-0.5 text-xs font-medium"
-                        [class]="statusClass(b.status)">{{ statusLabel(b.status) }}</span>
+
+                  {{ booking.startUtc | date: 'HH:mm' : '+0700' }}
+                  –
+                  {{ booking.endUtc | date: 'HH:mm' : '+0700' }}
+
+                  <span
+                    class="ml-2 rounded-full px-2 py-0.5 text-xs font-medium"
+                    [class]="statusClass(booking.status)">
+                    {{ statusLabel(booking.status) }}
+                  </span>
+
                 </p>
-                <p class="text-gray-800">{{ b.serviceName }}</p>
+
+                <p class="text-gray-800">
+                  {{ booking.serviceName }}
+                </p>
+
                 <p class="mt-1 text-sm text-gray-600">
-                  {{ b.customerName }} · {{ b.customerPhone }} · {{ b.customerEmail }}
+                  {{ booking.customerName }}
+                  ·
+                  {{ booking.customerPhone }}
+                  ·
+                  {{ booking.customerEmail }}
                 </p>
-                @if (b.note) {
-                  <p class="mt-1 text-sm italic text-gray-500">“{{ b.note }}”</p>
+
+                @if (booking.note) {
+                  <p class="mt-1 text-sm italic text-gray-500">
+                    “{{ booking.note }}”
+                  </p>
                 }
+
               </div>
 
+              <!-- Nút thao tác -->
               <div class="flex gap-2">
-                @if (b.status === 'Pending') {
-                  <button type="button" (click)="confirm(b)" [disabled]="busyId() === b.id"
-                          class="rounded-lg bg-green-600 px-3 py-2 text-sm font-medium text-white
-                                 hover:bg-green-700 disabled:opacity-50">
+
+                @if (booking.status === 'Pending') {
+
+                  <button
+                    type="button"
+                    (click)="confirm(booking)"
+                    [disabled]="busyId() === booking.id"
+                    class="rounded-lg bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50">
                     Xác nhận
                   </button>
+
                 }
-                @if (b.status === 'Pending' || b.status === 'Confirmed') {
-                  <button type="button" (click)="cancel(b)" [disabled]="busyId() === b.id"
-                          class="rounded-lg border border-red-600 px-3 py-2 text-sm font-medium
-                                 text-red-700 hover:bg-red-50 disabled:opacity-50">
+
+                @if (
+                  booking.status === 'Pending' ||
+                  booking.status === 'Confirmed'
+                ) {
+
+                  <button
+                    type="button"
+                    (click)="cancel(booking)"
+                    [disabled]="busyId() === booking.id"
+                    class="rounded-lg border border-red-600 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50">
                     Hủy
                   </button>
+
                 }
+
               </div>
 
             </div>
+
           </li>
+
         }
+
       </ul>
+
     </section>
+
   }
+
+}
+
+<!-- ==================== PHÂN TRANG ==================== -->
+
+@if (bookings.hasValue() && !bookings.error()) {
+
+  <div class="mt-6 flex items-center justify-center gap-4">
+
+    <!-- Trang trước -->
+    <button
+      type="button"
+      (click)="previousPage()"
+      [disabled]="page() === 1"
+      class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50">
+      Trang trước
+    </button>
+
+    <!-- Trang hiện tại -->
+    <span class="text-sm font-semibold text-gray-700">
+      Trang {{ page() }}
+    </span>
+
+    <!-- Trang sau -->
+    <button
+      type="button"
+      (click)="nextPage()"
+      [disabled]="(bookings.value()?.length ?? 0) < pageSize"
+      class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50">
+      Trang sau
+    </button>
+
+  </div>
 
 }
