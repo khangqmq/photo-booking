@@ -27,12 +27,22 @@ namespace PhotoBooking.Api.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("ActualMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("BasePrice")
+                        .HasPrecision(12)
+                        .HasColumnType("decimal(12,0)");
+
                     b.Property<DateTime>("CreatedUtc")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("CustomerEmail")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CustomerId")
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("CustomerName")
                         .IsRequired()
@@ -45,6 +55,14 @@ namespace PhotoBooking.Api.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("EndUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<decimal?>("LoyaltyDiscount")
+                        .HasPrecision(12)
+                        .HasColumnType("decimal(12,0)");
+
+                    b.Property<decimal?>("MakeupFee")
+                        .HasPrecision(12)
+                        .HasColumnType("decimal(12,0)");
+
                     b.Property<string>("ManageToken")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -52,6 +70,10 @@ namespace PhotoBooking.Api.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Note")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("OvertimePer10Minutes")
+                        .HasPrecision(12)
+                        .HasColumnType("decimal(12,0)");
 
                     b.Property<DateTime?>("ReminderSentUtc")
                         .HasColumnType("datetime2");
@@ -67,6 +89,10 @@ namespace PhotoBooking.Api.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("StudioNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<byte[]>("Version")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -74,6 +100,8 @@ namespace PhotoBooking.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("rowversion");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
 
                     b.HasIndex("ManageToken")
                         .IsUnique();
@@ -83,6 +111,33 @@ namespace PhotoBooking.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("StartUtc");
 
                     b.ToTable("Bookings");
+                });
+
+            modelBuilder.Entity("BookingFeeSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("MakeupFee")
+                        .HasPrecision(12)
+                        .HasColumnType("decimal(12,0)");
+
+                    b.Property<decimal?>("OvertimePer10Minutes")
+                        .HasPrecision(12)
+                        .HasColumnType("decimal(12,0)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("BookingFees");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1
+                        });
                 });
 
             modelBuilder.Entity("BookingSlot", b =>
@@ -132,6 +187,36 @@ namespace PhotoBooking.Api.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("EmailOutbox");
+                });
+
+            modelBuilder.Entity("GalleryPhoto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("GalleryPhotos");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -410,6 +495,11 @@ namespace PhotoBooking.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Booking", b =>
                 {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Service", "Service")
                         .WithMany()
                         .HasForeignKey("ServiceId")

@@ -10,7 +10,7 @@ public class AvailabilityServiceTests
     static readonly DateTimeOffset LongBefore = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
 
     static DateTime At(DateOnly d, int hour, int minute = 0) =>
-        AvailabilityService.ToUtc(d, new TimeSpan(hour, minute, 0));
+        VietnamTime.ToUtc(d, new TimeSpan(hour, minute, 0));
 
     static (AppDbContext db, AvailabilityService svc) Arrange(
         DateTimeOffset? now = null, int duration = 60, bool active = true)
@@ -28,7 +28,7 @@ public class AvailabilityServiceTests
         db.SaveChanges();
 
         var clock = new FakeTimeProvider(now ?? LongBefore);
-        return (db, new AvailabilityService(db, clock));
+        return (db, new AvailabilityService(new CatalogRepository(db), new ScheduleRepository(db), clock));
     }
 
     static Booking NewBooking(DateTime start, DateTime end, BookingStatus status) => new()
@@ -134,7 +134,7 @@ public class AvailabilityServiceTests
         var (db, svc) = Arrange();
         db.TimeOffs.Add(new TimeOff
         {
-            StartUtc = At(Monday, 0), EndUtc = AvailabilityService.ToUtc(Monday.AddDays(1), TimeSpan.Zero),
+            StartUtc = At(Monday, 0), EndUtc = VietnamTime.ToUtc(Monday.AddDays(1), TimeSpan.Zero),
         });
         db.SaveChanges();
 

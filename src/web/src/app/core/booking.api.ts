@@ -1,5 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { switchMap } from 'rxjs';
+import { AuthService } from './auth.service';
 import {
   ServiceDto,
   BookingDto,
@@ -11,6 +13,7 @@ import {
 })
 export class BookingApi {
   private http = inject(HttpClient);
+  private auth = inject(AuthService);
 
   // Lấy danh sách gói chụp
   services() {
@@ -19,7 +22,7 @@ export class BookingApi {
 
   // Tạo booking
   create(req: CreateBookingRequest) {
-    return this.http.post<BookingDto>('/api/bookings', req);
+    return this.auth.csrf().pipe(switchMap(() => this.http.post<BookingDto>('/api/bookings', req)));
   }
 
   // Hủy booking bằng link quản lý

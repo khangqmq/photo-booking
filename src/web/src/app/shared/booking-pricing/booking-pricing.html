@@ -1,0 +1,32 @@
+@let price = pricing();
+<section class="rounded-xl border border-gray-200 bg-white p-4">
+  <h2 class="mb-3 font-semibold text-gray-900">Chi phí</h2>
+  <dl class="grid grid-cols-2 gap-2 text-sm">
+    <dt>Giá gói chụp</dt>
+    <dd class="text-right">
+      {{ price.basePrice === null ? 'Đơn cũ chưa lưu giá' : (price.basePrice | currency:'VND':'symbol':'1.0-0') }}
+    </dd>
+    <dt>Makeup</dt>
+    <dd class="text-right">{{ price.makeupFee === null ? 'Không đặt' : (price.makeupFee | currency:'VND':'symbol':'1.0-0') }}</dd>
+    @if (price.loyaltyDiscount != null) {
+      <dt>Giảm 10% lần đặt thứ tư</dt>
+      <dd class="text-right">−{{ price.loyaltyDiscount | currency:'VND':'symbol':'1.0-0' }}</dd>
+    }
+    <dt>Phí chụp thêm mỗi 10 phút</dt>
+    <dd class="text-right">
+      {{ price.overtimePer10Minutes === null ? 'Chưa áp dụng' : (price.overtimePer10Minutes | currency:'VND':'symbol':'1.0-0') }}
+    </dd>
+    @if (price.actualEndUtc) {
+      <dt>Kết thúc thực tế</dt>
+      <dd class="text-right">{{ price.actualEndUtc | date:'dd/MM/yyyy HH:mm':'+0700' }}</dd>
+      <dt>Thời gian chụp thêm</dt>
+      <dd class="text-right">{{ price.overtimeMinutes }} phút</dd>
+      <dt>Phí chụp thêm ({{ price.overtimeBlocks }} × 10 phút)</dt>
+      <dd class="text-right">{{ price.overtimeFee === null ? 'Chưa xác định' : (price.overtimeFee | currency:'VND':'symbol':'1.0-0') }}</dd>
+    }
+    <dt class="border-t pt-2 font-semibold">{{ price.actualEndUtc ? 'Tổng cộng' : 'Tạm tính' }}</dt>
+    <dd class="border-t pt-2 text-right font-semibold">
+      {{ price.total === null ? 'Chưa xác định' : (price.total | currency:'VND':'symbol':'1.0-0') }}
+    </dd>
+  </dl>
+</section>

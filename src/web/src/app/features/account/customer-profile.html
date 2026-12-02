@@ -1,0 +1,68 @@
+<div class="mx-auto max-w-3xl p-5 py-8">
+
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate class="grid max-w-lg gap-3">
+    <label for="profile-name" class="font-semibold">Họ tên</label>
+    <input id="profile-name" type="text" autocomplete="name" formControlName="name" maxlength="100"
+           class="rounded-lg border border-gray-400 px-3 py-2"
+           [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid" />
+    @if (form.controls.name.touched && form.controls.name.invalid) {
+      <p class="text-sm text-red-700">Vui lòng nhập họ tên.</p>
+    }
+    <label for="profile-email" class="font-semibold">Email</label>
+    <input id="profile-email" type="email" autocomplete="email" formControlName="email" maxlength="200"
+           class="rounded-lg border border-gray-400 px-3 py-2"
+           [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid" />
+    @if (form.controls.email.touched && form.controls.email.invalid) {
+      <p class="text-sm text-red-700">Vui lòng nhập địa chỉ email hợp lệ.</p>
+    }
+    <label for="profile-phone" class="font-semibold">Số điện thoại</label>
+    <input id="profile-phone" type="tel" autocomplete="tel" formControlName="phone" maxlength="13"
+           class="rounded-lg border border-gray-400 px-3 py-2"
+           [attr.aria-invalid]="form.controls.phone.touched && form.controls.phone.invalid" />
+    @if (form.controls.phone.touched && form.controls.phone.invalid) {
+      <p class="text-sm text-red-700">Vui lòng nhập số điện thoại hợp lệ.</p>
+    }
+    @if (emailChanged()) {
+      <label for="profile-password" class="font-semibold">Mật khẩu hiện tại</label>
+      <input id="profile-password" type="password" autocomplete="current-password"
+             formControlName="currentPassword" maxlength="128" class="rounded-lg border border-gray-400 px-3 py-2" />
+      <p class="text-sm text-gray-600">Email mới sẽ dùng để đăng nhập và nhận thông báo cho các lịch mới.</p>
+    }
+    @if (error()) {
+      <p role="alert" class="rounded-lg bg-red-50 p-3 text-red-800">{{ error() }}</p>
+    }
+    @if (saved() && !form.dirty) {
+      <p role="status" class="rounded-lg bg-green-50 p-3 text-green-800">Đã lưu thông tin cá nhân.</p>
+    }
+    <button type="submit" [disabled]="pending()" class="w-fit rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
+      {{ pending() ? 'Đang lưu…' : 'Lưu thay đổi' }}
+    </button>
+  </form>
+
+  <section class="mt-8 border-t border-gray-200 pt-6" aria-labelledby="booking-history-heading">
+    <h2 id="booking-history-heading" class="mb-3 text-xl font-semibold">Lịch đã đặt</h2>
+    @if (bookings.isLoading()) {
+      <p role="status" class="text-sm text-gray-600">Đang tải lịch chụp…</p>
+    } @else if (bookings.error()) {
+      <p role="alert" class="text-sm text-red-700">Không tải được lịch chụp.</p>
+      <button type="button" (click)="bookings.reload()" class="text-blue-700 underline">Thử lại</button>
+    } @else if (bookings.hasValue()) {
+      <ul class="space-y-2">
+        @for (booking of bookings.value(); track booking.id) {
+          <li>
+            <a [routerLink]="['/profile/bookings', booking.id]"
+               class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 p-3 text-sm hover:border-blue-400">
+              <div>
+                <p class="font-semibold text-blue-700">{{ booking.serviceName }}</p>
+                <p class="text-gray-600">{{ booking.startUtc | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</p>
+              </div>
+              <span class="rounded-md px-2 py-1" [class]="statusClass(booking.status)">{{ statusLabel(booking.status) }}</span>
+            </a>
+          </li>
+        } @empty {
+          <li class="text-sm text-gray-600">Bạn chưa có lịch chụp nào.</li>
+        }
+      </ul>
+    }
+  </section>
+</div>

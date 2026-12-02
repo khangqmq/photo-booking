@@ -47,6 +47,9 @@ services:
 
       ReverseProxy__KnownIp: "172.28.50.10"
 
+    volumes:
+      - api_keys:/home/app/.aspnet/DataProtection-Keys
+
     networks:
       - backend
 
@@ -93,5 +96,6 @@ networks:
 
 volumes:
   sqldata:
+  api_keys:
   caddy_data:
   caddy_config:

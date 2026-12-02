@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,9 +22,51 @@ public class BookingApiTests(ApiFactory f)
         r.Headers.Location!.ToString().Split('/').Last();
 
     [Fact]
+    public async Task Fourth_active_booking_gets_one_discount_even_with_concurrent_requests()
+    {
+        using var client = await f.CustomerClientAsync();
+        var quotePath = $"/api/bookings/quote?serviceId={f.ServiceId}";
+        async Task<decimal?> DiscountAsync()
+        {
+            var quote = await client.GetFromJsonAsync<JsonElement>(quotePath);
+            var discount = quote.GetProperty("loyaltyDiscount");
+            return discount.ValueKind == JsonValueKind.Null ? null : discount.GetDecimal();
+        }
+        Task<HttpResponseMessage> BookAsync(DateTime start) =>
+            client.PostAsJsonAsync("/api/bookings", TestData.BookingRequest(f.ServiceId, start));
+
+        var cancelled = await BookAsync(f.UniqueSlot());
+        (await client.PostAsync(cancelled.Headers.Location + "/cancel", null)).EnsureSuccessStatusCode();
+        for (var i = 0; i < 2; i++)
+            (await BookAsync(f.UniqueSlot())).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await DiscountAsync()).ShouldBeNull();
+        (await BookAsync(f.UniqueSlot())).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await DiscountAsync()).ShouldBe(50_000m);
+        (await NewClient().GetAsync(quotePath)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+        var responses = await Task.WhenAll(BookAsync(f.UniqueSlot()), BookAsync(f.UniqueSlot()));
+        responses.Select(response => response.StatusCode).ShouldAllBe(status => status == HttpStatusCode.Created);
+        var orders = await Task.WhenAll(responses.Select(response => response.Content.ReadFromJsonAsync<JsonElement>()));
+        var totals = orders.Select(order => order.GetProperty("pricing").GetProperty("total").GetDecimal());
+        totals.Order().ShouldBe([450_000m, 500_000m]);
+        (await DiscountAsync()).ShouldBeNull();
+
+        var currentQuote = (await client.GetFromJsonAsync<BookingQuoteDto>(quotePath))!;
+        var staleOrder = new CreateBookingRequest(f.ServiceId, f.UniqueSlot(), "Test", "0901234567", null,
+            "test-pass-token", ExpectedTotal: 450_000m,
+            ExpectedOvertimePer10Minutes: currentQuote.OvertimePer10Minutes);
+        (await client.PostAsJsonAsync("/api/bookings", staleOrder)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        var discountedOrder = Array.FindIndex(orders,
+            order => order.GetProperty("pricing").GetProperty("total").GetDecimal() == 450_000m);
+        (await client.PostAsync(responses[discountedOrder].Headers.Location + "/cancel", null)).EnsureSuccessStatusCode();
+        (await DiscountAsync()).ShouldBe(50_000m);
+    }
+
+    [Fact]
     public async Task Booking_hides_every_overlapping_slot()
     {
-        var client = NewClient();
+        using var client = await f.CustomerClientAsync();
         var start = f.UniqueSlot(10);
 
         (await TestData.SlotsAsync(client, start, f.ServiceId)).ShouldContain(start);
@@ -42,12 +85,12 @@ public class BookingApiTests(ApiFactory f)
     [Fact]
     public async Task Ten_simultaneous_requests_for_one_slot_produce_exactly_one_booking()
     {
-        var client = NewClient();
+        using var client = await f.CustomerClientAsync();
         var start = f.UniqueSlot(14);
 
-        var tasks = Enumerable.Range(0, 10).Select(i =>
+        var tasks = Enumerable.Range(0, 10).Select(_ =>
             client.PostAsJsonAsync("/api/bookings",
-                TestData.BookingRequest(f.ServiceId, start, email: $"u{i}@example.com")));
+                TestData.BookingRequest(f.ServiceId, start)));
         var results = await Task.WhenAll(tasks);
 
         var codes = results.Select(r => r.StatusCode).ToList();
@@ -67,25 +110,26 @@ public class BookingApiTests(ApiFactory f)
     [Fact]
     public async Task Shifted_overlapping_booking_is_rejected_but_adjacent_one_is_accepted()
     {
-        var client = NewClient();
+        using var client = await f.CustomerClientAsync();
         var start = f.UniqueSlot(10);
 
         (await client.PostAsJsonAsync("/api/bookings", TestData.BookingRequest(f.ServiceId, start)))
             .StatusCode.ShouldBe(HttpStatusCode.Created);
 
         (await client.PostAsJsonAsync("/api/bookings",
-            TestData.BookingRequest(f.ServiceId, start.AddMinutes(30), email: "b@example.com")))
+            TestData.BookingRequest(f.ServiceId, start.AddMinutes(30))))
             .StatusCode.ShouldBe(HttpStatusCode.Conflict);
 
         (await client.PostAsJsonAsync("/api/bookings",
-            TestData.BookingRequest(f.ServiceId, start.AddHours(1), email: "c@example.com")))
+            TestData.BookingRequest(f.ServiceId, start.AddHours(1))))
             .StatusCode.ShouldBe(HttpStatusCode.Created);
     }
 
     [Fact]
     public async Task Time_that_is_not_on_the_30_minute_grid_is_rejected()
     {
-        var res = await NewClient().PostAsJsonAsync("/api/bookings",
+        using var client = await f.CustomerClientAsync();
+        var res = await client.PostAsJsonAsync("/api/bookings",
             TestData.BookingRequest(f.ServiceId, f.UniqueSlot(10, 15)));
 
         res.StatusCode.ShouldBe(HttpStatusCode.Conflict);
@@ -94,8 +138,9 @@ public class BookingApiTests(ApiFactory f)
     [Fact]
     public async Task Invalid_input_returns_400()
     {
-        var res = await NewClient().PostAsJsonAsync("/api/bookings",
-            TestData.BookingRequest(f.ServiceId, f.UniqueSlot(10), name: "", email: "khong-phai-email", phone: "123"));
+        using var client = await f.CustomerClientAsync();
+        var res = await client.PostAsJsonAsync("/api/bookings",
+            TestData.BookingRequest(f.ServiceId, f.UniqueSlot(10), name: "", phone: "123"));
 
         res.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
@@ -103,20 +148,37 @@ public class BookingApiTests(ApiFactory f)
     [Fact]
     public async Task Customer_can_cancel_with_token_and_slot_is_freed()
     {
-        var client = NewClient();
+        using var client = await f.CustomerClientAsync();
         var start = f.UniqueSlot(10);
 
         var created = await client.PostAsJsonAsync("/api/bookings", TestData.BookingRequest(f.ServiceId, start));
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
         var token = TokenFrom(created);
+        (await created.Content.ReadFromJsonAsync<BookingDto>())!.ManageToken.ShouldBe(token);
 
-        (await client.GetAsync("/api/bookings/manage/" + token)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var guest = NewClient();
+        (await guest.GetAsync("/api/bookings/manage/" + token)).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await TestData.SlotsAsync(client, start, f.ServiceId)).ShouldNotContain(start);
 
-        var cancel = await client.PostAsync("/api/bookings/manage/" + token + "/cancel", null);
+        var cancel = await guest.PostAsync("/api/bookings/manage/" + token + "/cancel", null);
         cancel.IsSuccessStatusCode.ShouldBeTrue();
 
         (await TestData.SlotsAsync(client, start, f.ServiceId)).ShouldContain(start);
+    }
+
+    [Fact]
+    public async Task Visitors_can_browse_but_booking_requires_a_customer_session_and_csrf()
+    {
+        using var guest = NewClient();
+        var start = f.UniqueSlot();
+        (await guest.GetAsync("/api/services")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await TestData.SlotsAsync(guest, start, f.ServiceId)).ShouldContain(start);
+        var request = TestData.BookingRequest(f.ServiceId, start);
+        (await guest.PostAsJsonAsync("/api/bookings", request)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+        using var customer = await f.CustomerClientAsync();
+        customer.DefaultRequestHeaders.Remove("X-XSRF-TOKEN");
+        (await customer.PostAsJsonAsync("/api/bookings", request)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     [Fact]

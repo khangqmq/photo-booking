@@ -1,5 +1,4 @@
-<main class="mx-auto max-w-2xl p-4 md:p-6">
-  <h1 class="mb-6 text-2xl font-bold text-gray-900 md:text-3xl">Lịch chụp của bạn</h1>
+<div class="mx-auto max-w-2xl p-4 md:p-6">
 
   @if (booking.isLoading()) {
 
@@ -22,7 +21,14 @@
       <dd>{{ b.customerName }}</dd>
       <dt class="font-semibold">Trạng thái</dt>
       <dd>{{ statusLabel(b.status) }}</dd>
+      @if (b.studioNote) {
+        <dt class="font-semibold">Ghi chú từ studio</dt>
+        <dd class="whitespace-pre-wrap">{{ b.studioNote }}</dd>
+      }
     </dl>
+    @if (b.pricing; as pricing) {
+      <div class="mt-4"><app-booking-pricing [pricing]="pricing" /></div>
+    }
 
     @if (b.status !== 'Cancelled' && b.status !== 'Completed') {
       <button type="button"
@@ -39,4 +45,4 @@
   @if (message()) {
     <p role="alert" class="mt-4 rounded-lg bg-gray-50 p-3 text-gray-800">{{ message() }}</p>
   }
-</main>
+</div>

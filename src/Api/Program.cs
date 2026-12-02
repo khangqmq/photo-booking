@@ -7,7 +7,7 @@ using Serilog;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.HttpOverrides;
 using System.Net;
-using Microsoft.Extensions.Caching.Hybrid;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -44,8 +44,21 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; };
 });
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy("Admin", p => p.RequireRole("Admin"));
+    .AddPolicy("Admin", p => p.RequireRole("Admin"))
+    .AddPolicy("Customer", p => p.RequireRole("Customer")
+        .RequireClaim(ClaimTypes.NameIdentifier).RequireClaim(ClaimTypes.Email));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<BookingRepository>();
+builder.Services.AddScoped<GalleryRepository>();
+builder.Services.AddScoped<GalleryService>();
+builder.Services.AddScoped<ScheduleRepository>();
+builder.Services.AddScoped<CatalogRepository>();
+builder.Services.AddScoped<EmailOutboxRepository>();
+builder.Services.AddScoped<AdminBookingService>();
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<CustomerAccountRepository>();
+builder.Services.AddScoped<CatalogService>();
+builder.Services.AddScoped<ScheduleService>();
 builder.Services.AddScoped<AvailabilityService>();
 builder.Services.AddScoped<BookingService>();
 builder.Services.AddHttpClient<
@@ -85,23 +98,6 @@ builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 builder.Services.AddHostedService<EmailWorker>();
 builder.Services.AddHostedService<ReminderWorker>();
 
-var trustedProxyIp =
-    builder.Configuration["ReverseProxy:KnownIp"];
-
-if (!string.IsNullOrWhiteSpace(trustedProxyIp))
-{
-    builder.Services.Configure<ForwardedHeadersOptions>(
-        options =>
-        {
-            options.ForwardedHeaders =
-                ForwardedHeaders.XForwardedFor |
-                ForwardedHeaders.XForwardedProto;
-
-            options.KnownProxies.Add(
-                IPAddress.Parse(trustedProxyIp));
-        });
-}
-
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-XSRF-TOKEN";
@@ -115,9 +111,9 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
     var knownIp = builder.Configuration["ReverseProxy:KnownIp"];
 
-    if (IPAddress.TryParse(knownIp, out var proxyIp))
+    if (!string.IsNullOrWhiteSpace(knownIp))
     {
-        options.KnownProxies.Add(proxyIp);
+        options.KnownProxies.Add(IPAddress.Parse(knownIp));
     }
 });
 
@@ -159,103 +155,15 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
+    app.UseSwaggerUI(options =>
+        options.SwaggerEndpoint("/openapi/v1.json", "Photo Booking API v1"));
 }
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new() { Predicate = r => r.Tags.Contains("ready") });
 
-var api = app.MapGroup("/api");
-
+app.MapGroup("/api").MapPublicEndpoints();
 app.MapAuthEndpoints();
 app.MapAdminEndpoints();
-
-api.MapGet("/services",
-    async (
-        AppDbContext db,
-        HybridCache cache,
-        CancellationToken ct) =>
-    {
-        var services = await cache.GetOrCreateAsync(
-            "services:active",
-
-            async token => await db.Services
-                .AsNoTracking()
-                .Where(s => s.IsActive)
-                .Select(s => new ServiceDto(
-                    s.Id,
-                    s.Name,
-                    s.Description,
-                    s.DurationMinutes,
-                    s.Price))
-                .ToListAsync(token),
-
-            new HybridCacheEntryOptions
-            {
-                Expiration = TimeSpan.FromMinutes(5)
-            },
-
-            cancellationToken: ct
-        );
-
-        return Results.Ok(services);
-    });
-
-api.MapGet("/availability",
-    async (DateOnly date, int serviceId, AvailabilityService svc, CancellationToken ct) =>
-        TypedResults.Ok(await svc.GetSlotsAsync(date, serviceId, ct)));
-
-api.MapPost("/bookings",
-    async (
-        CreateBookingRequest req,
-        BookingService svc,
-        ITurnstileVerifier turnstile,
-        CancellationToken ct) =>
-    {
-        // 1. Xác minh CAPTCHA trước khi tạo booking
-        var validCaptcha = await turnstile.VerifyAsync(
-            req.TurnstileToken, ct);
-
-        if (!validCaptcha)
-        {
-            return Results.Problem(
-                "Xác minh CAPTCHA thất bại.",
-                statusCode: 400);
-        }
-
-        // 2. CAPTCHA hợp lệ -> xử lý đặt lịch
-        var result = await svc.CreateAsync(req, ct);
-
-        if (!result.IsSuccess)
-        {
-            return Results.Problem(
-                result.Error,
-                statusCode: StatusCodes.Status409Conflict);
-        }
-
-        return Results.Created(
-            "/api/bookings/manage/" + result.Value!.ManageToken,
-            BookingDto.From(result.Value));
-    })
-    .AddEndpointFilter<ValidationFilter<CreateBookingRequest>>()
-    .RequireRateLimiting("booking");
-
-api.MapGet("/bookings/manage/{token}",
-    async (string token, AppDbContext db, CancellationToken ct) =>
-    {
-        var b = await db.Bookings.AsNoTracking().Include(x => x.Service)
-            .FirstOrDefaultAsync(x => x.ManageToken == token, ct);
-        return b is null ? Results.NotFound() : Results.Ok(BookingDto.From(b));
-    });
-
-api.MapPost("/bookings/manage/{token}/cancel",
-    async (string token, BookingService svc, CancellationToken ct) =>
-    {
-        var r = await svc.CancelAsync(token, ct);
-        if (r.IsSuccess) return Results.NoContent();
-        return r.Error == BookingService.NotFound
-            ? Results.NotFound()
-            : Results.Problem(r.Error, statusCode: StatusCodes.Status409Conflict);
-    })
-    .RequireRateLimiting("booking");
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
@@ -273,6 +181,8 @@ using (var scope = app.Services.CreateScope())
         await DbSeeder.SeedAsync(db);
     }
     await AdminSeeder.SeedAsync(sp, app.Configuration);
+    var roles = sp.GetRequiredService<RoleManager<IdentityRole>>();
+    if (!await roles.RoleExistsAsync("Customer")) await roles.CreateAsync(new IdentityRole("Customer"));
 }
 
 app.Run();

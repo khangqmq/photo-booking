@@ -1,5 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-
 public class EmailWorker(IServiceScopeFactory sf, ILogger<EmailWorker> log)
     : BackgroundService
 {
@@ -11,12 +9,10 @@ public class EmailWorker(IServiceScopeFactory sf, ILogger<EmailWorker> log)
             try
             {
                 using var scope = sf.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var outbox = scope.ServiceProvider.GetRequiredService<EmailOutboxRepository>();
                 var sender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
  
-                var pending = await db.EmailOutbox
-                    .Where(e => e.SentUtc == null && e.Attempts < 5)
-                    .OrderBy(e => e.Id).Take(20).ToListAsync(ct);
+                var pending = await outbox.ListPendingAsync(ct);
  
                 foreach (var m in pending)
                 {
@@ -31,7 +27,7 @@ public class EmailWorker(IServiceScopeFactory sf, ILogger<EmailWorker> log)
                         log.LogWarning(ex, "Gửi mail thất bại, id {Id}", m.Id);
                     }
                 }
-                await db.SaveChangesAsync(ct);
+                await outbox.SaveAsync(ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

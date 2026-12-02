@@ -3,10 +3,11 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { BookingApi } from '../../core/booking.api';
 import { BookingDto } from '../../core/models/booking.model';
+import { BookingPricingSummary } from '../../shared/booking-pricing/booking-pricing';
 
 @Component({
   selector: 'app-manage',
-  imports: [DatePipe],
+  imports: [DatePipe, BookingPricingSummary],
   templateUrl: './manage.html',
 })
 export class Manage {

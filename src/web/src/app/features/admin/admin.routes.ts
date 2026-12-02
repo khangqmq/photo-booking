@@ -13,10 +13,20 @@ export const ADMIN_ROUTES: Routes = [
         title: 'Đơn đặt lịch',
       },
       {
+        path: 'bookings/:id',
+        loadComponent: () => import('./booking-detail/admin-booking-detail').then((m) => m.AdminBookingDetailPage),
+        title: 'Chi tiết đơn đặt lịch',
+      },
+      {
         path: 'services',
         loadComponent: () =>
           import('./admin-services/admin-services').then((m) => m.AdminServices),
         title: 'Gói chụp',
+      },
+      {
+        path: 'gallery',
+        loadComponent: () => import('./admin-gallery/admin-gallery').then((m) => m.AdminGallery),
+        title: 'Quản lý thư viện ảnh',
       },
       {
         path: 'working-hours',

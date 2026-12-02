@@ -1,0 +1,50 @@
+<div class="mx-auto max-w-md p-5 py-8">
+  @if (error()) {
+    <p role="alert" class="mb-4 rounded-lg bg-red-50 p-3 text-red-800">{{ error() }}</p>
+  }
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="grid gap-3">
+    @if (registering) {
+      <label for="account-name" class="font-semibold">Họ tên</label>
+      <input id="account-name" type="text" formControlName="name" autocomplete="name"
+             maxlength="100" class="rounded-lg border border-gray-400 px-3 py-2"
+             [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid" />
+      @if (form.controls.name.touched && form.controls.name.invalid) {
+        <p class="text-sm text-red-700">Vui lòng nhập họ tên.</p>
+      }
+      <label for="account-phone" class="font-semibold">Số điện thoại</label>
+      <input id="account-phone" type="tel" formControlName="phone" autocomplete="tel"
+             maxlength="13" class="rounded-lg border border-gray-400 px-3 py-2"
+             [attr.aria-invalid]="form.controls.phone.touched && form.controls.phone.invalid" />
+      @if (form.controls.phone.touched && form.controls.phone.invalid) {
+        <p class="text-sm text-red-700">Vui lòng nhập số điện thoại hợp lệ.</p>
+      }
+    }
+    <label for="account-email" class="font-semibold">Email</label>
+    <input id="account-email" type="email" formControlName="email" autocomplete="email"
+           maxlength="200" class="rounded-lg border border-gray-400 px-3 py-2"
+           [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid" />
+    @if (form.controls.email.touched && form.controls.email.invalid) {
+      <p class="text-sm text-red-700">Vui lòng nhập địa chỉ email hợp lệ.</p>
+    }
+    <label for="account-password" class="font-semibold">Mật khẩu</label>
+    <input id="account-password" type="password" formControlName="password" maxlength="128"
+           [attr.autocomplete]="registering ? 'new-password' : 'current-password'"
+           [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+           class="rounded-lg border border-gray-400 px-3 py-2" />
+    @if (registering) {
+      <p class="text-sm text-gray-600">Ít nhất 12 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.</p>
+    }
+    @if (form.controls.password.touched && form.controls.password.invalid) {
+      <p class="text-sm text-red-700">Vui lòng nhập mật khẩu hợp lệ.</p>
+    }
+    <button type="submit" [disabled]="pending()"
+            class="rounded-lg bg-blue-700 px-4 py-3 font-semibold text-white disabled:opacity-50">
+      {{ pending() ? 'Đang gửi…' : registering ? 'Tạo tài khoản' : 'Đăng nhập' }}
+    </button>
+  </form>
+  @if (registering) {
+    <p class="mt-5">Đã có tài khoản? <a routerLink="/account/login" queryParamsHandling="preserve" class="text-blue-700 underline">Đăng nhập</a></p>
+  } @else {
+    <p class="mt-5">Chưa có tài khoản? <a routerLink="/account/register" queryParamsHandling="preserve" class="text-blue-700 underline">Tạo tài khoản</a></p>
+  }
+</div>

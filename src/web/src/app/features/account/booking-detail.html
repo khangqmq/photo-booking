@@ -1,0 +1,58 @@
+<div class="mx-auto max-w-3xl p-5 py-8">
+  <a routerLink="/profile" class="mb-5 inline-block text-blue-700 underline">Quay lại lịch đã đặt</a>
+  @if (detail.isLoading()) {
+    <p role="status" class="text-gray-600">Đang tải chi tiết lịch chụp…</p>
+  } @else if (notFound()) {
+    <p role="alert" class="text-gray-700">Không tìm thấy lịch chụp.</p>
+  } @else if (detail.error()) {
+    <p role="alert" class="text-red-700">Không tải được chi tiết lịch chụp.</p>
+    <button type="button" (click)="detail.reload()" class="text-blue-700 underline">Thử lại</button>
+  } @else if (detail.hasValue()) {
+    @let item = detail.value();
+    <dl class="grid gap-4 rounded-xl border border-gray-200 p-4 sm:grid-cols-2">
+      <div>
+        <dt class="text-sm text-gray-600">Gói chụp</dt>
+        <dd class="font-semibold">{{ item.booking.serviceName }}</dd>
+      </div>
+      <div>
+        <dt class="text-sm text-gray-600">Trạng thái</dt>
+        <dd class="mt-1"><span class="rounded-md px-2 py-1 text-sm" [class]="statusClass(item.booking.status)">{{ statusLabel(item.booking.status) }}</span></dd>
+      </div>
+      <div>
+        <dt class="text-sm text-gray-600">Bắt đầu</dt>
+        <dd>{{ item.booking.startUtc | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</dd>
+      </div>
+      <div>
+        <dt class="text-sm text-gray-600">Kết thúc</dt>
+        <dd>{{ item.booking.endUtc | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</dd>
+      </div>
+      <div>
+        <dt class="text-sm text-gray-600">Tên người đặt</dt>
+        <dd>{{ item.booking.customerName }}</dd>
+      </div>
+      <div>
+        <dt class="text-sm text-gray-600">Số điện thoại</dt>
+        <dd>{{ item.customerPhone }}</dd>
+      </div>
+      <div>
+        <dt class="text-sm text-gray-600">Email nhận lịch hẹn</dt>
+        <dd class="break-all">{{ item.customerEmail }}</dd>
+      </div>
+      @if (item.booking.note) {
+        <div class="sm:col-span-2">
+          <dt class="text-sm text-gray-600">Ghi chú của bạn</dt>
+          <dd class="whitespace-pre-wrap">{{ item.booking.note }}</dd>
+        </div>
+      }
+      @if (item.booking.studioNote) {
+        <div class="sm:col-span-2">
+          <dt class="text-sm text-gray-600">Ghi chú từ studio</dt>
+          <dd class="whitespace-pre-wrap">{{ item.booking.studioNote }}</dd>
+        </div>
+      }
+    </dl>
+    @if (item.booking.pricing; as pricing) {
+      <div class="mt-4"><app-booking-pricing [pricing]="pricing" /></div>
+    }
+  }
+</div>

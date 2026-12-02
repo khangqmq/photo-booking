@@ -19,15 +19,7 @@
       }
     </div>
 
-    <div>
-      <label for="email" class="mb-1 block text-sm font-semibold text-gray-700">Email</label>
-      <input id="email" type="email" formControlName="customerEmail" autocomplete="email" class="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none
-                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-        [attr.aria-invalid]="invalid('customerEmail')" />
-      @if (invalid('customerEmail')) {
-      <p role="alert" class="mt-1 text-sm text-red-700">Email chưa hợp lệ.</p>
-      }
-    </div>
+    <p class="text-sm text-gray-700">Email nhận lịch hẹn <strong>{{ email() }}</strong></p>
 
     <div>
       <label for="phone" class="mb-1 block text-sm font-semibold text-gray-700">Số điện thoại</label>
@@ -48,10 +40,46 @@
       <textarea id="note" formControlName="note" rows="3" maxlength="500" class="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none
                        focus:border-blue-500 focus:ring-2 focus:ring-blue-200"></textarea>
     </div>
-    <div class="my-4">
-      <app-turnstile (tokenChange)="turnstileToken.set($event)">
-      </app-turnstile>
-    </div>
+    @if (quote.hasValue()) {
+      @let prices = quote.value();
+      <div class="grid gap-2 rounded-xl border border-gray-200 p-4 text-sm">
+        @if (prices.makeupFee !== null) {
+          <label class="flex items-center gap-2 font-semibold">
+            <input id="booking-makeup" type="checkbox" formControlName="makeup" />
+            Đặt makeup (+{{ prices.makeupFee | currency:'VND':'symbol':'1.0-0' }})
+          </label>
+        } @else {
+          <p class="text-gray-600">Studio chưa mở đặt makeup.</p>
+        }
+        @if (prices.overtimePer10Minutes !== null) {
+          <p>Chụp quá thời lượng gói tính thêm {{ prices.overtimePer10Minutes | currency:'VND':'symbol':'1.0-0' }} mỗi 10 phút, làm tròn lên.</p>
+        }
+      </div>
+      @if (prices.loyaltyDiscount !== null) {
+        <p class="flex justify-between gap-3 text-sm font-semibold text-green-800">
+          <span>Giảm 10% lần đặt thứ tư</span>
+          <span class="whitespace-nowrap">−{{ prices.loyaltyDiscount | currency:'VND':'symbol':'1.0-0' }}</span>
+        </p>
+      }
+      <output class="flex items-center justify-between gap-3 rounded-xl border border-gray-200 p-4 font-semibold text-gray-900">
+        <span>Tạm tính</span>
+        <span class="whitespace-nowrap tabular-nums">{{ subtotal() | currency:'VND':'symbol':'1.0-0' }}</span>
+      </output>
+      @if (prices.turnstileRequired) {
+        <div class="my-4">
+          @if (!turnstileToken()) {
+            <p role="status" class="text-sm text-gray-600">Đang chờ xác minh CAPTCHA…</p>
+          }
+          <app-turnstile (tokenChange)="turnstileToken.set($event)" />
+        </div>
+      }
+    } @else if (quote.error()) {
+      <div role="alert" class="text-sm text-red-700">
+        Không tải được tạm tính. <button type="button" (click)="quote.reload()" class="underline">Thử lại</button>
+      </div>
+    } @else {
+      <p role="status" class="text-sm text-gray-600">Đang tải tạm tính…</p>
+    }
     @if (error()) {
     <p role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">
       {{ error() }}
@@ -60,7 +88,7 @@
 
     <button type="submit" class="rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white transition
                    hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-      [disabled]="submitting() || !state.ready() || !turnstileToken()">
+      [disabled]="submitting() || !state.ready() || !quote.hasValue()">
       {{ submitting() ? 'Đang gửi...' : 'Đặt lịch' }}
     </button>
 

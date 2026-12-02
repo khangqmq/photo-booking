@@ -1,0 +1,48 @@
+<div class="site-shell">
+  <header class="site-header">
+    <a class="wordmark" routerLink="/" aria-label="thereal.binn — Trang đặt lịch">thereal<span>.</span>binn</a>
+    <h1>{{ title() }}</h1>
+    <div class="account">
+      @let customer = auth.customer();
+      @if (customer?.email) {
+        <a routerLink="/profile" class="account-link greeting" [title]="customer.name || ''">Chào {{ customer.name || 'bạn' }}</a>
+        <button type="button" class="signout" (click)="logout()" [disabled]="signingOut()">
+          {{ signingOut() ? 'Đang đăng xuất…' : 'Đăng xuất' }}
+        </button>
+      } @else if (!auth.session.isLoading()) {
+        <a routerLink="/account/login" class="account-link">Đăng nhập</a>
+      }
+    </div>
+  </header>
+
+  <div class="site-body">
+    <aside class="sidebar">
+      <nav aria-label="Điều hướng chính" class="side-nav">
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Đặt lịch</a>
+        <a routerLink="/gallery" routerLinkActive="active" ariaCurrentWhenActive="page">Thư viện ảnh</a>
+        <a routerLink="/profile" routerLinkActive="active" ariaCurrentWhenActive="page">Tài khoản</a>
+      </nav>
+    </aside>
+    <main class="page-content">
+      @if (error()) {
+        <p role="alert" class="m-4 rounded-lg bg-red-50 p-3 text-red-800">{{ error() }}</p>
+      }
+      <router-outlet />
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div>
+      <h2>Về thereal.binn</h2>
+      <p>Xem những bộ ảnh đã thực hiện, chọn gói chụp và đặt lịch trực tuyến.</p>
+    </div>
+    <div class="footer-contact">
+      <h2>Liên hệ</h2>
+      <ul>
+        <li><a href="https://www.instagram.com/thereal.binn/" target="_blank" rel="noopener noreferrer">Instagram</a></li>
+        <li><a href="https://www.threads.com/@thereal.binn?xmt=AQG0iB_tdNDdJQJ9vF9jqtb_b5_icskvw9QSuonxf-QuDO8" target="_blank" rel="noopener noreferrer">Threads</a></li>
+        <li><a href="https://www.tiktok.com/@thereal.binn" target="_blank" rel="noopener noreferrer">TikTok</a></li>
+      </ul>
+    </div>
+  </footer>
+</div>

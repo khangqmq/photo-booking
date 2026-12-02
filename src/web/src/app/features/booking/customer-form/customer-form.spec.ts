@@ -38,7 +38,6 @@ describe('CustomerForm', () => {
   // Điền dữ liệu khách hàng hợp lệ.
   function fillValid() {
     type('#name', 'Nguyễn Văn A');
-    type('#email', 'a@example.com');
     type('#phone', '0901234567');
   }
 
@@ -101,7 +100,13 @@ describe('CustomerForm', () => {
     state.slot.set('2026-12-07T03:00:00Z');
 
     fixture = TestBed.createComponent(CustomerForm);
+    fixture.componentRef.setInput('email', 'a@example.com');
     fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/bookings/quote?serviceId=1').flush({
+      basePrice: 500000, makeupFee: 120000, overtimePer10Minutes: 50000, loyaltyDiscount: 50000, turnstileRequired: true,
+    });
+    await settle();
 
     // Mặc định cho CAPTCHA hợp lệ để test
     // các chức năng form không liên quan đến CAPTCHA.
@@ -121,19 +126,15 @@ describe('CustomerForm', () => {
   });
 
   // TEST 2 - CAPTCHA
-  it('khóa nút Đặt lịch khi chưa xác minh CAPTCHA', async () => {
+  it('báo cần xác minh CAPTCHA khi bấm Đặt lịch', async () => {
+    fillValid();
     fixture.componentInstance.turnstileToken.set('');
     fixture.detectChanges();
-
-    const button = el().querySelector(
-      'button[type=submit]'
-    ) as HTMLButtonElement;
-
-    expect(button.disabled).toBe(true);
 
     await submit();
 
     http.expectNone('/api/bookings');
+    expect(el().querySelector('[role=alert]')?.textContent).toContain('CAPTCHA');
   });
 
   // TEST 3
@@ -145,7 +146,6 @@ describe('CustomerForm', () => {
     const text = el().textContent ?? '';
 
     expect(text).toContain('Vui lòng nhập họ tên');
-    expect(text).toContain('Email chưa hợp lệ');
     expect(text).toContain('Số điện thoại chưa hợp lệ');
   });
 
@@ -167,9 +167,13 @@ describe('CustomerForm', () => {
   // TEST 5
   it('dữ liệu hợp lệ: gửi đúng nội dung và chuyển sang trang /done', async () => {
     fillValid();
+    el().querySelector<HTMLInputElement>('#booking-makeup')!.click();
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Giảm 10% lần đặt thứ tư');
 
     await submit();
 
+    http.expectOne('/api/auth/csrf').flush({ token: 'csrf' });
     const req = http.expectOne('/api/bookings');
 
     expect(req.request.method).toBe('POST');
@@ -180,11 +184,12 @@ describe('CustomerForm', () => {
       '2026-12-07T03:00:00Z'
     );
 
-    expect(req.request.body.customerEmail).toBe(
-      'a@example.com'
-    );
+    expect(req.request.body.customerEmail).toBeUndefined();
 
     expect(req.request.body.note).toBeNull();
+    expect(req.request.body.makeup).toBe(true);
+    expect(req.request.body.expectedTotal).toBe(570000);
+    expect(req.request.body.expectedOvertimePer10Minutes).toBe(50000);
 
     // Kiểm tra CAPTCHA token thực sự được gửi đến API.
     expect(req.request.body.turnstileToken).toBe(
@@ -213,6 +218,7 @@ describe('CustomerForm', () => {
 
     await submit();
 
+    http.expectOne('/api/auth/csrf').flush({ token: 'csrf' });
     const req = http.expectOne('/api/bookings');
 
     expect(req.request.body.turnstileToken).toBe(

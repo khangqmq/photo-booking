@@ -3,12 +3,48 @@ services:
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "Quockh@ng0610"
+      MSSQL_SA_PASSWORD: "${LOCAL_DB_PASSWORD:-Quockh@ng0610}"
       MSSQL_PID: Developer
     ports: ["1434:1433"]
     volumes: [sqldata:/var/opt/mssql]
+    healthcheck:
+      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
   mailpit:
     image: axllent/mailpit
-    ports: ["1025:1025", "8025:8025"]
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+    volumes: [mailpit_data:/data]
+  api:
+    build:
+      context: .
+      dockerfile: src/Api/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: 'Server=db,1433;Database=photobooking;User Id=sa;Password="${LOCAL_DB_PASSWORD:-Quockh@ng0610}";Encrypt=True;TrustServerCertificate=True'
+      App__PublicBaseUrl: http://localhost:8080
+      Admin__Email: ${ADMIN_EMAIL:-}
+      Admin__Password: ${ADMIN_PASSWORD:-}
+      Email__Host: mailpit
+      Email__Port: "1025"
+      Email__From: Studio <no-reply@studio.local>
+      Email__RequireTls: "false"
+      Turnstile__Required: "false"
+    volumes: [api_keys:/home/app/.aspnet/DataProtection-Keys]
+  web:
+    build: ./src/web
+    depends_on: [api]
+    ports: ["127.0.0.1:8080:80"]
 volumes:
   sqldata:
+  api_keys:
+  mailpit_data:

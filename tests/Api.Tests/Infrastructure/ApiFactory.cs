@@ -6,6 +6,8 @@ using Microsoft.Extensions.Hosting;
 using Testcontainers.MsSql;
 using Xunit;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using System.Net;
+using System.Net.Http.Json;
 
 [CollectionDefinition("api")]
 public class ApiCollection : ICollectionFixture<ApiFactory> { }
@@ -14,6 +16,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string AdminEmail = "admin@test.local";
     public const string AdminPassword = "Test-Admin-Pass-123!";
+    public const string CustomerPassword = "Test-Customer-Pass-123!";
 
     // Nếu báo WithImage đã lỗi thời: dùng new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
     private readonly MsSqlContainer _sql = new MsSqlBuilder()
@@ -93,6 +96,22 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     // Mỗi lần gọi trả về một ngày Thứ Hai khác nhau, nên các test không giẫm lên nhau
     public DateTime UniqueSlot(int hourVn = 10, int minute = 0) =>
         TestData.MondayAt(Interlocked.Increment(ref _week), hourVn, minute);
+
+    public async Task<HttpClient> CustomerClientAsync(string? email = null, bool withProfile = true)
+    {
+        var client = CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        await TestData.SetCsrfAsync(client);
+        var registration = await client.PostAsJsonAsync("/api/customer/register", new
+        {
+            email = email ?? $"{Guid.NewGuid():N}@example.com",
+            password = CustomerPassword,
+            name = withProfile ? "Nguyễn An" : null,
+            phone = withProfile ? "0912345678" : null,
+        });
+        Assert.Equal(HttpStatusCode.NoContent, registration.StatusCode);
+        await TestData.SetCsrfAsync(client);
+        return client;
+    }
 
     async Task IAsyncLifetime.DisposeAsync()
     {

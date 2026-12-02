@@ -14,6 +14,7 @@ export class AdminLayout {
   links = [
     { path: '/admin/bookings', label: 'Đơn đặt lịch' },
     { path: '/admin/services', label: 'Gói chụp' },
+    { path: '/admin/gallery', label: 'Thư viện ảnh' },
     { path: '/admin/working-hours', label: 'Giờ làm việc' },
     { path: '/admin/time-off', label: 'Ngày nghỉ' },
   ];

@@ -5,10 +5,11 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { AdminApi } from '../../../core/admin.api';
 import { AdminServiceDto } from '../../../core/models/admin.model';
 import { problemMessage } from '../../../core/http-utils';
+import { BookingFeesPanel } from './booking-fees-panel';
 
 @Component({
   selector: 'app-admin-services',
-  imports: [ReactiveFormsModule, CurrencyPipe],
+  imports: [ReactiveFormsModule, CurrencyPipe, BookingFeesPanel],
   templateUrl: './admin-services.html',
 })
 export class AdminServices implements OnInit {

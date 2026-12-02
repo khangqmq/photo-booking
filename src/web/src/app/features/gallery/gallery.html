@@ -1,0 +1,47 @@
+<div class="mx-auto max-w-6xl px-4 py-8 md:px-8">
+  @if (gallery.isLoading()) {
+    <p role="status" class="text-gray-600">Đang tải ảnh…</p>
+  } @else if (gallery.error()) {
+    <p role="alert" class="rounded-lg bg-red-50 p-4 text-red-800">
+      Không tải được thư viện.
+      <button type="button" class="font-semibold underline" (click)="gallery.reload()">Thử lại</button>
+    </p>
+  } @else if (gallery.hasValue()) {
+    @let result = gallery.value();
+    @if (result.photos.length) {
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5">
+        @for (photo of result.photos; track photo.id) {
+          <button type="button" class="group overflow-hidden rounded-xl bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700"
+                  [attr.aria-label]="'Xem ảnh ' + photo.name" (click)="open(photo, viewer)">
+            <img [src]="'/api/gallery/' + photo.id" [alt]="photo.name" loading="lazy" decoding="async"
+                 class="aspect-square h-auto w-full object-cover transition duration-300 group-hover:scale-105 motion-reduce:transition-none" />
+          </button>
+        }
+      </div>
+    } @else {
+      <p class="rounded-xl border border-gray-200 bg-gray-50 px-6 py-12 text-center text-gray-600">
+        Thư viện chưa có ảnh.
+      </p>
+    }
+
+    @if (page() > 1 || result.hasMore) {
+      <nav aria-label="Trang ảnh" class="mt-6 flex items-center justify-between gap-3 text-sm">
+        <button type="button" class="rounded-lg border px-3 py-2 disabled:opacity-40" [disabled]="page() === 1"
+                (click)="page.set(page() - 1)">Trang trước</button>
+        <span>Trang {{ page() }}</span>
+        <button type="button" class="rounded-lg border px-3 py-2 disabled:opacity-40" [disabled]="!result.hasMore"
+                (click)="page.set(page() + 1)">Trang sau</button>
+      </nav>
+    }
+  }
+</div>
+
+<dialog #viewer aria-label="Xem ảnh" class="m-auto max-h-[94dvh] w-[min(94vw,68rem)] max-w-none rounded-2xl bg-gray-950 p-4 text-white backdrop:bg-black/75"
+        (close)="selected.set(null)">
+  <form method="dialog" class="mb-3 flex justify-end">
+    <button type="submit" autofocus class="rounded-lg bg-white px-3 py-1.5 font-semibold text-gray-900">Đóng</button>
+  </form>
+  @if (selected(); as photo) {
+    <img [src]="'/api/gallery/' + photo.id" [alt]="photo.name" class="mx-auto max-h-[76dvh] max-w-full object-contain" />
+  }
+</dialog>

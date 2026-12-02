@@ -2,8 +2,11 @@ using System.Text.Json;
 
 public sealed class TurnstileVerifier(
     HttpClient http,
-    IConfiguration configuration) : ITurnstileVerifier
+    IConfiguration configuration,
+    IWebHostEnvironment environment) : ITurnstileVerifier
 {
+    public bool Required => !environment.IsDevelopment() || configuration.GetValue("Turnstile:Required", true);
+
     public async Task<bool> VerifyAsync(
         string? token,
         CancellationToken ct)

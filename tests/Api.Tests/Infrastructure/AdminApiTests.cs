@@ -1,6 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 using Shouldly;
 using Xunit;
 
@@ -14,6 +18,46 @@ public class AdminApiTests(ApiFactory f)
     };
 
     HttpClient Anonymous() => f.CreateClient(Https);
+
+    [Fact]
+    public async Task Gallery_serves_uploaded_images_publicly_and_only_admin_can_change_them()
+    {
+        const string publicPath = "/api/gallery";
+        const string adminPath = "/api/admin/gallery";
+        var png = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aY1kAAAAASUVORK5CYII=");
+        using var admin = await LoginAsync();
+        using var customer = await f.CustomerClientAsync();
+        using var guest = Anonymous();
+
+        (await guest.GetAsync(publicPath)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await customer.PostAsync(adminPath + "?name=test.png", new ByteArrayContent(png)))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        var csrf = admin.DefaultRequestHeaders.GetValues("X-XSRF-TOKEN").Single();
+        admin.DefaultRequestHeaders.Remove("X-XSRF-TOKEN");
+        (await admin.PostAsync(adminPath + "?name=test.png", new ByteArrayContent(png)))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        admin.DefaultRequestHeaders.Add("X-XSRF-TOKEN", csrf);
+        (await admin.PostAsync(adminPath + "?name=invalid.png", new StringContent("<svg/>")))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await admin.PostAsync(adminPath + "?name=large.png", new ByteArrayContent(new byte[5 * 1024 * 1024 + 1])))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        var created = await admin.PostAsync(adminPath + "?name=test.png", new ByteArrayContent(png));
+        created.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var url = created.Headers.Location!;
+        var id = url.ToString().Split('/').Last();
+        var image = await guest.GetAsync(url);
+        image.Content.Headers.ContentType!.MediaType.ShouldBe("image/png");
+        (await image.Content.ReadAsByteArrayAsync()).ShouldBe(png);
+        var list = await guest.GetStringAsync(publicPath);
+        list.ShouldContain("test.png");
+        list.ShouldNotContain(Convert.ToBase64String(png));
+        (await customer.DeleteAsync($"{adminPath}/{id}")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await admin.DeleteAsync($"{adminPath}/{id}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await guest.GetAsync(url)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
 
     async Task<HttpClient> LoginAsync()
     {
@@ -43,8 +87,8 @@ public class AdminApiTests(ApiFactory f)
     {
         var start = f.UniqueSlot(10);
         var email = Guid.NewGuid().ToString("N") + "@example.com";
-        var r = await f.CreateClient(Https).PostAsJsonAsync("/api/bookings",
-            TestData.BookingRequest(f.ServiceId, start, email: email));
+        using var customer = await f.CustomerClientAsync(email);
+        var r = await customer.PostAsJsonAsync("/api/bookings", TestData.BookingRequest(f.ServiceId, start));
         r.StatusCode.ShouldBe(HttpStatusCode.Created);
         return (start, email);
     }
@@ -100,6 +144,151 @@ public class AdminApiTests(ApiFactory f)
 
         (await admin.GetAsync("/api/auth/me")).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await admin.GetAsync("/api/admin/services")).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Startup_clears_admin_lockout_and_wrong_passwords_cannot_lock_admin_again()
+    {
+        using var scope = f.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        var admin = (await users.FindByEmailAsync(ApiFactory.AdminEmail))!;
+        admin.LockoutEnabled = true;
+        admin.LockoutEnd = DateTimeOffset.UtcNow.AddMinutes(10);
+        admin.AccessFailedCount = 2;
+        (await users.UpdateAsync(admin)).Succeeded.ShouldBeTrue();
+
+        await AdminSeeder.SeedAsync(scope.ServiceProvider, scope.ServiceProvider.GetRequiredService<IConfiguration>());
+        admin.LockoutEnabled.ShouldBeFalse();
+        admin.LockoutEnd.ShouldBeNull();
+        admin.AccessFailedCount.ShouldBe(0);
+
+        using var client = Anonymous();
+        await TestData.SetCsrfAsync(client);
+        for (var attempt = 0; attempt < 6; attempt++)
+        {
+            (await client.PostAsJsonAsync("/api/auth/login", new
+            {
+                email = ApiFactory.AdminEmail, password = "incorrect-password"
+            })).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        }
+
+        using var verifyScope = f.Services.CreateScope();
+        var verifyUsers = verifyScope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        var afterFailures = (await verifyUsers.FindByEmailAsync(ApiFactory.AdminEmail))!;
+        afterFailures.LockoutEnd.ShouldBeNull();
+        afterFailures.AccessFailedCount.ShouldBe(0);
+        using var signedIn = await LoginAsync();
+        (await signedIn.GetAsync("/api/auth/me")).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Admin_can_open_booking_details_and_save_a_note_visible_to_the_customer()
+    {
+        using var customer = await f.CustomerClientAsync();
+        var created = await customer.PostAsJsonAsync("/api/bookings",
+            TestData.BookingRequest(f.ServiceId, f.UniqueSlot()));
+        created.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var booking = (await created.Content.ReadFromJsonAsync<BookingDto>())!;
+        var adminPath = $"/api/admin/bookings/{booking.Id}";
+        (await customer.GetAsync(adminPath)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        using var admin = await LoginAsync();
+        var details = (await admin.GetFromJsonAsync<AdminBookingDetail>(adminPath))!;
+        details.Booking.Id.ShouldBe(booking.Id);
+        const string note = "Vui lòng đến studio trước 10 phút.";
+        var saved = await admin.PutAsJsonAsync(adminPath, new { version = details.Booking.Version, studioNote = note });
+        saved.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await admin.PutAsJsonAsync(adminPath, new { version = details.Booking.Version, studioNote = "Phiên bản cũ" }))
+            .StatusCode.ShouldBe(HttpStatusCode.Conflict);
+
+        var shown = (await customer.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/customer/bookings/{booking.Id}"))
+            .GetProperty("booking");
+        shown.GetProperty("studioNote").GetString().ShouldBe(note);
+        using var guest = Anonymous();
+        var managed = await guest.GetFromJsonAsync<System.Text.Json.JsonElement>(
+            "/api/bookings/manage/" + booking.ManageToken);
+        managed.GetProperty("studioNote").GetString().ShouldBe(note);
+    }
+
+    [Fact]
+    public async Task Makeup_and_overtime_use_the_fees_quoted_when_the_customer_booked()
+    {
+        using var admin = await LoginAsync();
+        using var customer = await f.CustomerClientAsync();
+        const string feesPath = "/api/admin/booking-fees";
+        (await customer.PutAsJsonAsync(feesPath, new { makeupFee = 120000, overtimePer10Minutes = 50000 }))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await admin.PutAsJsonAsync(feesPath, new { makeupFee = 120000, overtimePer10Minutes = 50000 }))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var request = new
+        {
+            serviceId = f.ServiceId, startUtc = f.UniqueSlot(), customerName = "Khách makeup",
+            customerPhone = "0912345678", turnstileToken = "test-pass-token", makeup = true,
+            expectedTotal = 620000, expectedOvertimePer10Minutes = 50000
+        };
+        var created = await customer.PostAsJsonAsync("/api/bookings", request);
+        created.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var booking = (await created.Content.ReadFromJsonAsync<BookingDto>())!;
+        booking.Pricing!.MakeupFee.ShouldBe(120000m);
+        booking.Pricing.Total.ShouldBe(620000m);
+        (await admin.PutAsJsonAsync(feesPath, new { makeupFee = 180000, overtimePer10Minutes = 90000 }))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await customer.PostAsJsonAsync("/api/bookings", request)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        var path = $"/api/admin/bookings/{booking.Id}";
+        var pending = (await admin.GetFromJsonAsync<AdminBookingDetail>(path))!;
+        (await admin.PutAsJsonAsync(path, new { pending.Booking.Version, actualEndUtc = pending.Booking.EndUtc.AddMinutes(11) }))
+            .StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        var confirmedResponse = await admin.PostAsJsonAsync(path + "/confirm", new { pending.Booking.Version });
+        confirmedResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var confirmed = (await confirmedResponse.Content.ReadFromJsonAsync<AdminBookingDto>())!;
+        (await admin.PutAsJsonAsync(path, new { confirmed.Version, actualEndUtc = confirmed.EndUtc.AddMinutes(11) }))
+            .StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await admin.PostAsJsonAsync(path + "/complete", new { confirmed.Version }))
+            .StatusCode.ShouldBe(HttpStatusCode.Conflict);
+
+        var actualStart = DateTime.UtcNow.Date.AddDays(-2).AddHours(16); // 23:00 giờ Việt Nam
+        using (var scope = f.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var stored = await db.Bookings.SingleAsync(b => b.Id == booking.Id);
+            stored.StartUtc = actualStart;
+            stored.EndUtc = stored.StartUtc.AddHours(1);
+            await db.SaveChangesAsync();
+        }
+
+        var detail = (await admin.GetFromJsonAsync<AdminBookingDetail>(path))!;
+        (await admin.PutAsJsonAsync(path, new { detail.Booking.Version, actualEndUtc = actualStart.AddMinutes(71) }))
+            .StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await customer.PostAsJsonAsync(path + "/complete", new { detail.Booking.Version }))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var complete = await admin.PostAsJsonAsync(path + "/complete", new { detail.Booking.Version });
+        complete.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var completed = (await complete.Content.ReadFromJsonAsync<AdminBookingDto>())!;
+        completed.Status.ShouldBe("Completed");
+        detail = (await admin.GetFromJsonAsync<AdminBookingDetail>(path))!;
+        detail.Pricing.ActualEndUtc.ShouldBeNull();
+
+        (await admin.PutAsJsonAsync(path, new { detail.Booking.Version, actualEndUtc = actualStart }))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        foreach (var (minutes, blocks, total) in new[] { (60, 0, 620000m), (70, 1, 670000m), (71, 2, 720000m) })
+        {
+            var end = actualStart.AddMinutes(minutes);
+            var response = await admin.PutAsJsonAsync(path, new { detail.Booking.Version, actualEndUtc = end });
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            detail = (await response.Content.ReadFromJsonAsync<AdminBookingDetail>())!;
+            detail.Booking.Status.ShouldBe("Completed");
+            detail.Pricing.OvertimeBlocks.ShouldBe(blocks);
+            detail.Pricing.ActualEndUtc.ShouldBe(end);
+            detail.Pricing.OvertimeMinutes.ShouldBe(minutes - 60);
+            detail.Pricing.Total.ShouldBe(total);
+        }
+
+        var customerDetail = (await customer.GetFromJsonAsync<CustomerBookingDetail>($"/api/customer/bookings/{booking.Id}"))!;
+        customerDetail.Booking.Pricing!.ActualEndUtc.ShouldBe(actualStart.AddMinutes(71));
+        customerDetail.Booking.Pricing!.OvertimeFee.ShouldBe(100000m);
+        customerDetail.Booking.Pricing.Total.ShouldBe(720000m);
     }
 
     [Fact]

@@ -17,6 +17,13 @@ public class WorkingHour
     public TimeOnly Start { get; set; }
     public TimeOnly End { get; set; }
 }
+
+public class BookingFeeSettings
+{
+    public int Id { get; set; }
+    public decimal? MakeupFee { get; set; }
+    public decimal? OvertimePer10Minutes { get; set; }
+}
  
 public class TimeOff
 {
@@ -35,9 +42,16 @@ public class Booking
     public DateTime EndUtc { get; set; }
     public BookingStatus Status { get; set; } = BookingStatus.Pending;
     public required string CustomerName { get; set; }
+    public string? CustomerId { get; set; }
     public required string CustomerEmail { get; set; }
     public required string CustomerPhone { get; set; }
     public string? Note { get; set; }
+    public string? StudioNote { get; set; }
+    public decimal? BasePrice { get; set; }
+    public decimal? LoyaltyDiscount { get; set; }
+    public decimal? MakeupFee { get; set; }
+    public decimal? OvertimePer10Minutes { get; set; }
+    public int? ActualMinutes { get; set; }
     public required string ManageToken { get; set; }
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
     public DateTime? ReminderSentUtc { get; set; }

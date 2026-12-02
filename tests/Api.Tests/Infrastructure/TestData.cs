@@ -17,13 +17,13 @@ public static class TestData
     }
 
     public static DateTime MondayAt(int weeks, int hourVn, int minute = 0) =>
-        AvailabilityService.ToUtc(MondayAhead(weeks), new TimeSpan(hourVn, minute, 0));
+        VietnamTime.ToUtc(MondayAhead(weeks), new TimeSpan(hourVn, minute, 0));
 
     public static object BookingRequest(
         int serviceId, DateTime startUtc,
-        string name = "Khách Test", string email = "khach@example.com",
+        string name = "Khách Test",
         string phone = "0901234567") =>
-        new { serviceId, startUtc, customerName = name, customerEmail = email,
+        new { serviceId, startUtc, customerName = name,
               customerPhone = phone, note = (string?)null, turnstileToken = "test-pass-token" };
 
     public static async Task<List<DateTime>> SlotsAsync(HttpClient client, DateTime startUtc, int serviceId)

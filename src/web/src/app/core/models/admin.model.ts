@@ -1,3 +1,5 @@
+import { BookingPricing } from './booking.model';
+
 export interface AdminServiceDto {
   id: number;
   name: string;
@@ -26,6 +28,12 @@ export interface AdminBookingDto {
   customerPhone: string;
   note: string | null;
   version: string;
+}
+
+export interface AdminBookingDetail {
+  booking: AdminBookingDto;
+  studioNote: string | null;
+  pricing: BookingPricing;
 }
 
 export interface WorkingHourDto {

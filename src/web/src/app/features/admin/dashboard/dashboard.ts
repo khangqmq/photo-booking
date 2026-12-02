@@ -2,6 +2,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
 
 import { AdminApi } from '../../../core/admin.api';
 import { AdminBookingDto } from '../../../core/models/admin.model';
@@ -18,7 +19,7 @@ import { problemMessage } from '../../../core/http-utils';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [DatePipe],
+  imports: [DatePipe, RouterLink],
   templateUrl: './dashboard.html',
 })
 export class Dashboard {
