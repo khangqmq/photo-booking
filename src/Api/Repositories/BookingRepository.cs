@@ -1,6 +1,7 @@
-using Microsoft.Data.SqlClient;
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
 
 public class BookingRepository(AppDbContext db)
 {
@@ -12,12 +13,12 @@ public class BookingRepository(AppDbContext db)
 
     public async Task<IDbContextTransaction> BeginCustomerBookingAsync(string customerId, CancellationToken ct)
     {
-        var transaction = await db.Database.BeginTransactionAsync(ct);
+        var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         try
         {
             // Serialize quotes at checkout for the same customer across API instances.
             await db.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT 1 FROM dbo.AspNetUsers WITH (UPDLOCK, ROWLOCK) WHERE Id = {customerId}", ct);
+                $"""SELECT 1 FROM photobooking."AspNetUsers" WHERE "Id" = {customerId} FOR NO KEY UPDATE""", ct);
             return transaction;
         }
         catch
@@ -49,11 +50,11 @@ public class BookingRepository(AppDbContext db)
 
     public Task<Booking?> FindManageableAsync(string token, CancellationToken ct) =>
         db.Bookings.AsNoTracking().Include(b => b.Service)
-            .FirstOrDefaultAsync(b => b.ManageToken == token, ct);
+            .FirstOrDefaultAsync(b => b.ManageToken == token.ToUpperInvariant(), ct);
 
     public Task<Booking?> FindForCancellationAsync(string token, CancellationToken ct) =>
         db.Bookings.Include(b => b.Slots)
-            .FirstOrDefaultAsync(b => b.ManageToken == token, ct);
+            .FirstOrDefaultAsync(b => b.ManageToken == token.ToUpperInvariant(), ct);
 
     public Task<Booking?> FindForAdminAsync(Guid id, bool includeSlots, CancellationToken ct)
     {
@@ -80,7 +81,7 @@ public class BookingRepository(AppDbContext db)
 
     public Task<List<RevenueDayDto>> ListRevenueAsync(DateTime from, DateTime to, CancellationToken ct) =>
         db.Bookings.Where(b => b.Status == BookingStatus.Completed && b.StartUtc >= from && b.StartUtc < to)
-            .GroupBy(b => DateOnly.FromDateTime(b.StartUtc.AddHours(7)))
+            .GroupBy(b => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(b.StartUtc, VietnamTime.ZoneId)))
             .OrderBy(group => group.Key)
             .Select(group => new RevenueDayDto(group.Key, group.Sum(b => b.RecognizedRevenue ?? 0m),
                 group.Count(), group.Count(b => b.RecognizedRevenue == null)))
@@ -96,13 +97,14 @@ public class BookingRepository(AppDbContext db)
             return true;
         }
         catch (DbUpdateException ex)
-            when (ex.InnerException is SqlException { Number: 2627 or 2601 or 1205 })
+            when (ex.InnerException is PostgresException
+                { SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.DeadlockDetected })
         {
             return false;
         }
     }
 
-    public async Task<bool> TrySaveChangeAsync(Booking booking, byte[] version, EmailOutbox? email,
+    public async Task<bool> TrySaveChangeAsync(Booking booking, uint version, EmailOutbox? email,
         CancellationToken ct)
     {
         db.Entry(booking).Property(b => b.Version).OriginalValue = version;

@@ -56,7 +56,7 @@ public class Booking
     public required string ManageToken { get; set; }
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
     public DateTime? ReminderSentUtc { get; set; }
-    public byte[] Version { get; set; } = [];   // rowversion của SQL Server
+    public uint Version { get; set; }   // PostgreSQL cập nhật token đồng thời qua cột hệ thống xmin.
     public List<BookingSlot> Slots { get; set; } = [];
 }
  

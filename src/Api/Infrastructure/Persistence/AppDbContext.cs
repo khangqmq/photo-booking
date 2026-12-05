@@ -1,11 +1,12 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<IdentityUser>(options)
 {
+    public const string Schema = "photobooking";
+
     public DbSet<Service> Services => Set<Service>();
     public DbSet<BookingFeeSettings> BookingFees => Set<BookingFeeSettings>();
     public DbSet<WorkingHour> WorkingHours => Set<WorkingHour>();
@@ -18,6 +19,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
+        b.HasDefaultSchema(Schema);
         b.Entity<Service>().Property(x => x.Price).HasPrecision(12, 0);
         b.Entity<GalleryPhoto>(e =>
         {
@@ -54,17 +56,4 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
         });
     }
-
-    // SQL Server không lưu Kind: ép mọi DateTime đọc từ DB về là UTC
-    protected override void ConfigureConventions(ModelConfigurationBuilder c)
-    {
-        c.Properties<DateTime>().HaveConversion<UtcConverter>();
-        c.Properties<DateTime?>().HaveConversion<NullableUtcConverter>();
-    }
 }
-
-public class UtcConverter() : ValueConverter<DateTime, DateTime>(
-    v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
-
-public class NullableUtcConverter() : ValueConverter<DateTime?, DateTime?>(
-    v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);

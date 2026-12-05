@@ -1,6 +1,7 @@
 public static class VietnamTime
 {
-    static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh");
+    public const string ZoneId = "Asia/Ho_Chi_Minh";
+    static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById(ZoneId);
 
     public static DateTime ToUtc(DateOnly date, TimeSpan time) =>
         TimeZoneInfo.ConvertTimeToUtc(
@@ -8,4 +9,8 @@ public static class VietnamTime
 
     public static DateTime FromUtc(DateTime time) =>
         TimeZoneInfo.ConvertTimeFromUtc(time, Zone);
+
+    // Booking timestamps with no offset have historically been interpreted as UTC.
+    public static DateTime NormalizeUtc(DateTime time) =>
+        time.Kind == DateTimeKind.Local ? time.ToUniversalTime() : DateTime.SpecifyKind(time, DateTimeKind.Utc);
 }

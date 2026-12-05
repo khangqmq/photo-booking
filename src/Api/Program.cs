@@ -20,7 +20,8 @@ builder.Services.AddOpenApi();
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 
 builder.Services.AddDbContext<AppDbContext>(o =>
-    o.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
+    o.UseNpgsql(builder.Configuration.GetConnectionString("Default"),
+        postgres => postgres.MigrationsHistoryTable("__EFMigrationsHistory", AppDbContext.Schema)));
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>(tags: ["ready"]);
 builder.Services.AddIdentityCore<IdentityUser>(o =>

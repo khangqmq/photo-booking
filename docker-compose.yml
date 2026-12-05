@@ -1,14 +1,14 @@
 services:
   db:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: postgres:17
     environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "${LOCAL_DB_PASSWORD:-Quockh@ng0610}"
-      MSSQL_PID: Developer
-    ports: ["1434:1433"]
-    volumes: [sqldata:/var/opt/mssql]
+      POSTGRES_DB: photobooking
+      POSTGRES_USER: photobooking
+      POSTGRES_PASSWORD: "${LOCAL_POSTGRES_PASSWORD:-photobooking-local}"
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: [postgres_data:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q 'SELECT 1'"]
+      test: ["CMD-SHELL", "pg_isready -U photobooking -d photobooking"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -30,7 +30,7 @@ services:
         condition: service_started
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Default: 'Server=db,1433;Database=photobooking;User Id=sa;Password="${LOCAL_DB_PASSWORD:-Quockh@ng0610}";Encrypt=True;TrustServerCertificate=True'
+      ConnectionStrings__Default: 'Host=db;Database=photobooking;Username=photobooking;Password="${LOCAL_POSTGRES_PASSWORD:-photobooking-local}"'
       App__PublicBaseUrl: http://localhost:8080
       Supabase__Url: ${SUPABASE_URL:-}
       Supabase__PublishableKey: ${SUPABASE_PUBLISHABLE_KEY:-}
@@ -48,6 +48,6 @@ services:
     depends_on: [api]
     ports: ["127.0.0.1:8080:80"]
 volumes:
-  sqldata:
+  postgres_data:
   api_keys:
   mailpit_data:

@@ -1,33 +1,15 @@
 services:
 
-  db:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    restart: unless-stopped
-
-    environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: ${DB_PASSWORD}
-      MSSQL_PID: Express
-
-    volumes:
-      - sqldata:/var/opt/mssql
-
-    networks:
-      - backend
-
-
   api:
     image: ghcr.io/${GH_OWNER}/photobooking-api:latest
     restart: unless-stopped
 
-    depends_on:
-      - db
 
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: "8080"
 
-      ConnectionStrings__Default: "Server=db,1433;Database=photobooking;User Id=sa;Password=${DB_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+      ConnectionStrings__Default: "${SUPABASE_DB_CONNECTION_STRING:?Set SUPABASE_DB_CONNECTION_STRING};SSL Mode=VerifyFull;Root Certificate=/run/certs/supabase-db-ca.crt"
 
       Database__MigrateOnStartup: "true"
 
@@ -52,6 +34,12 @@ services:
 
     volumes:
       - api_keys:/home/app/.aspnet/DataProtection-Keys
+      - type: bind
+        source: ${SUPABASE_DB_CA_CERT_PATH:-./supabase-db-ca.crt}
+        target: /run/certs/supabase-db-ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
 
     networks:
       - backend
@@ -98,7 +86,6 @@ networks:
 
 
 volumes:
-  sqldata:
   api_keys:
   caddy_data:
   caddy_config:

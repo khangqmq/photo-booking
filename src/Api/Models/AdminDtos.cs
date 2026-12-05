@@ -28,7 +28,7 @@ public record AdminBookingDto(
     public static AdminBookingDto From(Booking booking) =>
         new(booking.Id, booking.Service.Name, booking.StartUtc, booking.EndUtc, booking.Status.ToString(),
             booking.CustomerName, booking.CustomerEmail, booking.CustomerPhone, booking.Note,
-            Convert.ToBase64String(booking.Version));
+            Convert.ToBase64String(BitConverter.GetBytes(booking.Version)));
 }
 
 public record BookingActionRequest(

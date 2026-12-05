@@ -53,16 +53,17 @@ public class BookingService(BookingRepository bookings, CatalogRepository catalo
             return Result<Booking>.Fail("Giá hoặc ưu đãi đã thay đổi. Vui lòng tải lại trang và kiểm tra tạm tính.",
                 ErrorKind.Invalid);
 
-        var localDate = DateOnly.FromDateTime(VietnamTime.FromUtc(request.StartUtc));
+        var startUtc = VietnamTime.NormalizeUtc(request.StartUtc);
+        var localDate = DateOnly.FromDateTime(VietnamTime.FromUtc(startUtc));
         var slots = await availability.GetSlotsAsync(localDate, request.ServiceId, ct);
-        if (!slots.Contains(request.StartUtc))
+        if (!slots.Contains(startUtc))
             return Result<Booking>.Fail("Khung giờ này không còn trống");
 
         var booking = new Booking
         {
             ServiceId = request.ServiceId,
-            StartUtc = request.StartUtc,
-            EndUtc = request.StartUtc.AddMinutes(service.DurationMinutes),
+            StartUtc = startUtc,
+            EndUtc = startUtc.AddMinutes(service.DurationMinutes),
             CustomerName = request.CustomerName.Trim(),
             CustomerId = customerId,
             CustomerEmail = customerEmail,

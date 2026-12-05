@@ -1,9 +1,8 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Testcontainers.MsSql;
+using Testcontainers.PostgreSql;
 using Xunit;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Net;
@@ -18,9 +17,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public const string AdminPassword = "Test-Admin-Pass-123!";
     public const string CustomerPassword = "Test-Customer-Pass-123!";
 
-    // Nếu báo WithImage đã lỗi thời: dùng new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
-    private readonly MsSqlContainer _sql = new MsSqlBuilder()
-        .WithImage("mcr.microsoft.com/mssql/server:2022-latest")
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17")
+        .WithDatabase("photobooking_test")
         .Build();
 
     private int _week = 1;
@@ -29,15 +27,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        await _sql.StartAsync();
+        await _postgres.StartAsync();
 
-        // Dùng database riêng thay vì master; EF sẽ tự tạo khi migrate
-        var cs = new SqlConnectionStringBuilder(_sql.GetConnectionString())
-        {
-            InitialCatalog = "photobooking_test",
-        }.ConnectionString;
-
-        Environment.SetEnvironmentVariable("ConnectionStrings__Default", cs);
+        Environment.SetEnvironmentVariable("ConnectionStrings__Default", _postgres.GetConnectionString());
         Environment.SetEnvironmentVariable("Database__MigrateOnStartup", "true");
         Environment.SetEnvironmentVariable("Admin__Email", AdminEmail);
         Environment.SetEnvironmentVariable("Admin__Password", AdminPassword);
@@ -116,6 +108,6 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await base.DisposeAsync();
-        await _sql.DisposeAsync();
+        await _postgres.DisposeAsync();
     }
 }

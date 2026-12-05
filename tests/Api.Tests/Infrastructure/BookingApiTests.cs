@@ -63,15 +63,19 @@ public class BookingApiTests(ApiFactory f)
         (await DiscountAsync()).ShouldBe(50_000m);
     }
 
-    [Fact]
-    public async Task Booking_hides_every_overlapping_slot()
+    [Theory]
+    [InlineData(DateTimeKind.Utc)]
+    [InlineData(DateTimeKind.Unspecified)]
+    [InlineData(DateTimeKind.Local)]
+    public async Task Booking_hides_every_overlapping_slot(DateTimeKind inputKind)
     {
         using var client = await f.CustomerClientAsync();
         var start = f.UniqueSlot(10);
 
         (await TestData.SlotsAsync(client, start, f.ServiceId)).ShouldContain(start);
 
-        var res = await client.PostAsJsonAsync("/api/bookings", TestData.BookingRequest(f.ServiceId, start));
+        var input = inputKind == DateTimeKind.Local ? start.ToLocalTime() : DateTime.SpecifyKind(start, inputKind);
+        var res = await client.PostAsJsonAsync("/api/bookings", TestData.BookingRequest(f.ServiceId, input));
         res.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var after = await TestData.SlotsAsync(client, start, f.ServiceId);
@@ -86,10 +90,11 @@ public class BookingApiTests(ApiFactory f)
     public async Task Ten_simultaneous_requests_for_one_slot_produce_exactly_one_booking()
     {
         using var client = await f.CustomerClientAsync();
+        using var other = await f.CustomerClientAsync();
         var start = f.UniqueSlot(14);
 
-        var tasks = Enumerable.Range(0, 10).Select(_ =>
-            client.PostAsJsonAsync("/api/bookings",
+        var tasks = Enumerable.Range(0, 10).Select(i =>
+            (i % 2 == 0 ? client : other).PostAsJsonAsync("/api/bookings",
                 TestData.BookingRequest(f.ServiceId, start)));
         var results = await Task.WhenAll(tasks);
 
@@ -158,9 +163,11 @@ public class BookingApiTests(ApiFactory f)
 
         using var guest = NewClient();
         (await guest.GetAsync("/api/bookings/manage/" + token)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var lowerCaseToken = token.ToLowerInvariant();
+        (await guest.GetAsync("/api/bookings/manage/" + lowerCaseToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await TestData.SlotsAsync(client, start, f.ServiceId)).ShouldNotContain(start);
 
-        var cancel = await guest.PostAsync("/api/bookings/manage/" + token + "/cancel", null);
+        var cancel = await guest.PostAsync("/api/bookings/manage/" + lowerCaseToken + "/cancel", null);
         cancel.IsSuccessStatusCode.ShouldBeTrue();
 
         (await TestData.SlotsAsync(client, start, f.ServiceId)).ShouldContain(start);

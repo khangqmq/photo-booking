@@ -14,7 +14,7 @@ public class AdminBookingService(BookingRepository repository, TimeProvider cloc
         var booking = await repository.FindForAdminAsync(id, includeSlots: false, ct);
         if (booking is null) return Result<AdminBookingDetail>.NotFound();
         var version = ParseVersion(request.Version);
-        if (version is not { Length: 8 })
+        if (version is null)
             return Result<AdminBookingDetail>.Fail("Phiên bản dữ liệu không hợp lệ.", ErrorKind.Invalid);
 
         var note = request.StudioNote?.Trim();
@@ -39,7 +39,7 @@ public class AdminBookingService(BookingRepository repository, TimeProvider cloc
         }
 
         booking.StudioNote = string.IsNullOrEmpty(note) ? null : note;
-        return await repository.TrySaveChangeAsync(booking, version, email: null, ct)
+        return await repository.TrySaveChangeAsync(booking, version.Value, email: null, ct)
             ? Result<AdminBookingDetail>.Ok(AdminBookingDetail.From(booking))
             : Result<AdminBookingDetail>.Fail("Đơn vừa được thay đổi bởi người khác. Vui lòng tải lại.");
     }
@@ -118,16 +118,16 @@ public class AdminBookingService(BookingRepository repository, TimeProvider cloc
         }
 
         booking.Status = status;
-        return await repository.TrySaveChangeAsync(booking, version, email, ct)
+        return await repository.TrySaveChangeAsync(booking, version.Value, email, ct)
             ? Result<AdminBookingDto>.Ok(AdminBookingDto.From(booking))
             : Result<AdminBookingDto>.Fail("Đơn vừa được thay đổi bởi người khác. Danh sách sẽ được tải lại.");
     }
 
-    static byte[]? ParseVersion(string? version)
+    static uint? ParseVersion(string? version)
     {
-        if (string.IsNullOrEmpty(version)) return null;
-        try { return Convert.FromBase64String(version); }
-        catch (FormatException) { return null; }
+        Span<byte> bytes = stackalloc byte[sizeof(uint)];
+        return version is not null && Convert.TryFromBase64String(version, bytes, out var length)
+            && length == bytes.Length ? BitConverter.ToUInt32(bytes) : null;
     }
 
     static EmailOutbox CreateEmail(Booking booking, string subject, string message) =>

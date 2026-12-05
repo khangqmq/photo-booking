@@ -307,6 +307,17 @@ public class AdminApiTests(ApiFactory f)
     }
 
     [Fact]
+    public void PostgreSql_stores_booking_and_identity_tables_in_the_application_schema()
+    {
+        using var scope = f.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Database.ProviderName.ShouldBe("Npgsql.EntityFrameworkCore.PostgreSQL");
+        db.Model.FindEntityType(typeof(Booking))!.GetSchema().ShouldBe("photobooking");
+        db.Model.FindEntityType(typeof(Microsoft.AspNetCore.Identity.IdentityUser))!.GetSchema().ShouldBe("photobooking");
+        db.Model.FindEntityType(typeof(Booking))!.FindProperty(nameof(Booking.Version))!.GetColumnName().ShouldBe("xmin");
+    }
+
+    [Fact]
     public async Task Confirm_changes_status_and_a_stale_version_is_rejected()
     {
         var admin = await LoginAsync();

@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 public class CustomerAccountRepository(AppDbContext db, UserManager<IdentityUser> users)
 {
@@ -40,7 +40,7 @@ public class CustomerAccountRepository(AppDbContext db, UserManager<IdentityUser
             await transaction.CommitAsync(ct);
             return result;
         }
-        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             return IdentityResult.Failed(new IdentityError { Code = "DuplicateUserName" });
         }
@@ -80,7 +80,7 @@ public class CustomerAccountRepository(AppDbContext db, UserManager<IdentityUser
             await transaction.CommitAsync(ct);
             return result;
         }
-        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             return IdentityResult.Failed(new IdentityError { Code = "DuplicateUserName" });
         }
