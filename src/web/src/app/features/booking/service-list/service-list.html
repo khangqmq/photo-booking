@@ -1,5 +1,5 @@
-<section class="w-full max-w-3xl mx-auto p-4 md:p-6">
-  <h2 class="mb-4 text-2xl font-bold text-gray-900 md:text-3xl">1. Chọn gói chụp</h2>
+<section class="surface p-5 md:p-7">
+  <h2 class="mb-5 text-xl font-bold tracking-tight md:text-2xl">1. Chọn gói chụp</h2>
 
   @if (services.isLoading()) {
 
@@ -19,16 +19,14 @@
         <li>
           <button
             type="button"
-            class="w-full rounded-xl border p-4 text-left transition
-                   focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2"
-            [class.border-blue-600]="state.service()?.id === s.id"
-            [class.bg-blue-50]="state.service()?.id === s.id"
-            [class.border-gray-300]="state.service()?.id !== s.id"
+            class="h-full w-full rounded-xl border border-brand-200 p-4 text-left transition
+                   hover:border-brand-500 hover:bg-brand-50
+                   aria-pressed:border-brand-700 aria-pressed:bg-brand-100"
             [attr.aria-pressed]="state.service()?.id === s.id"
             (click)="state.chooseService(s)">
             <span class="block text-lg font-semibold text-gray-900">{{ s.name }}</span>
-            <span class="mt-1 block text-sm text-gray-600">
-              {{ s.durationMinutes }} phút ·
+            <span class="mt-2 block text-sm text-gray-600">{{ s.durationMinutes }} phút</span>
+            <span class="mt-1 block font-bold tabular-nums text-brand-800">
               {{ s.price | currency: 'VND' : 'symbol' : '1.0-0' }}
             </span>
             @if (s.description) {
@@ -36,6 +34,8 @@
             }
           </button>
         </li>
+      } @empty {
+        <li class="text-sm text-gray-600">Studio chưa mở đặt gói chụp.</li>
       }
     </ul>
 

@@ -1,28 +1,28 @@
-<section class="mb-6 rounded-xl border bg-white p-4" aria-labelledby="booking-fees">
+<section class="surface mb-6 p-5" aria-labelledby="booking-fees">
   <h2 id="booking-fees" class="mb-3 text-lg font-semibold">Phụ phí chung</h2>
   @if (fees.isLoading()) {
     <p role="status">Đang tải mức phí…</p>
   } @else if (fees.error()) {
     <p role="alert">Không tải được mức phí.</p>
-    <button type="button" (click)="fees.reload()" class="text-blue-700 underline">Thử lại</button>
+    <button type="button" (click)="fees.reload()" class="text-brand-700 underline">Thử lại</button>
   } @else if (fees.hasValue()) {
     <form [formGroup]="form" (ngSubmit)="save()" novalidate class="grid gap-3">
       <p class="text-sm text-gray-600">Áp dụng cho mọi gói chụp khi khách đặt lịch mới.</p>
-      <div class="grid gap-3 sm:grid-cols-2">
-        <div class="grid gap-1">
+      <div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="grid min-w-0 gap-1">
           <label for="makeup-fee" class="text-sm font-semibold">Phí makeup (VND)</label>
           <input id="makeup-fee" formControlName="makeupFee" type="number" min="1" step="1"
-                 class="rounded-lg border border-gray-300 px-3 py-2" />
+                 class="w-full min-w-0 rounded-lg border border-gray-300 px-3 py-2" />
         </div>
-        <div class="grid gap-1">
+        <div class="grid min-w-0 gap-1">
           <label for="overtime-fee" class="text-sm font-semibold">Phí chụp thêm mỗi 10 phút (VND)</label>
           <input id="overtime-fee" formControlName="overtimePer10Minutes" type="number" min="1" step="1"
-                 class="rounded-lg border border-gray-300 px-3 py-2" />
+                 class="w-full min-w-0 rounded-lg border border-gray-300 px-3 py-2" />
         </div>
       </div>
       @if (error()) { <p role="alert" class="text-sm text-red-700">{{ error() }}</p> }
       @if (message()) { <p role="status" class="text-sm text-green-800">{{ message() }}</p> }
-      <button type="submit" [disabled]="pending()" class="w-fit rounded-lg border border-blue-600 px-3 py-2 font-semibold text-blue-700 disabled:opacity-50">
+      <button type="submit" [disabled]="pending()" class="w-fit rounded-lg border border-brand-600 px-3 py-2 font-semibold text-brand-700 disabled:opacity-50">
         {{ pending() ? 'Đang lưu…' : 'Lưu phụ phí' }}
       </button>
     </form>

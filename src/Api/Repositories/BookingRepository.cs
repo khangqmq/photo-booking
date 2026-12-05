@@ -78,6 +78,14 @@ public class BookingRepository(AppDbContext db)
             .Where(b => b.Status != BookingStatus.Cancelled && b.StartUtc < end && b.EndUtc > start)
             .OrderBy(b => b.StartUtc).ToListAsync(ct);
 
+    public Task<List<RevenueDayDto>> ListRevenueAsync(DateTime from, DateTime to, CancellationToken ct) =>
+        db.Bookings.Where(b => b.Status == BookingStatus.Completed && b.StartUtc >= from && b.StartUtc < to)
+            .GroupBy(b => DateOnly.FromDateTime(b.StartUtc.AddHours(7)))
+            .OrderBy(group => group.Key)
+            .Select(group => new RevenueDayDto(group.Key, group.Sum(b => b.RecognizedRevenue ?? 0m),
+                group.Count(), group.Count(b => b.RecognizedRevenue == null)))
+            .ToListAsync(ct);
+
     public async Task<bool> TryCreateAsync(Booking booking, EmailOutbox email, CancellationToken ct)
     {
         db.Bookings.Add(booking);

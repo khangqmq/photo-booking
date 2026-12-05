@@ -66,6 +66,7 @@ public static class AuthController
             .RequireAuthorization("Admin");
 
         var customer = app.MapGroup("/api/customer");
+        customer.MapCustomerGoogle();
         customer.MapGet("/session", async (HttpContext context, AuthService service, CancellationToken ct) =>
         {
             context.Response.Headers.CacheControl = "no-store";

@@ -1,6 +1,7 @@
-<div class="mx-auto max-w-3xl p-5 py-8">
+<div class="page-frame grid max-w-6xl items-start gap-6 lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)]">
 
-  <form [formGroup]="form" (ngSubmit)="save()" novalidate class="grid max-w-lg gap-3">
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate class="surface grid gap-3 p-5 md:p-7">
+    <h2 class="mb-2 text-xl font-semibold">Thông tin liên hệ</h2>
     <label for="profile-name" class="font-semibold">Họ tên</label>
     <input id="profile-name" type="text" autocomplete="name" formControlName="name" maxlength="100"
            class="rounded-lg border border-gray-400 px-3 py-2"
@@ -34,26 +35,26 @@
     @if (saved() && !form.dirty) {
       <p role="status" class="rounded-lg bg-green-50 p-3 text-green-800">Đã lưu thông tin cá nhân.</p>
     }
-    <button type="submit" [disabled]="pending()" class="w-fit rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
+    <button type="submit" [disabled]="pending()" class="w-fit primary-action px-4 py-2 disabled:opacity-50">
       {{ pending() ? 'Đang lưu…' : 'Lưu thay đổi' }}
     </button>
   </form>
 
-  <section class="mt-8 border-t border-gray-200 pt-6" aria-labelledby="booking-history-heading">
+  <section class="min-w-0" aria-labelledby="booking-history-heading">
     <h2 id="booking-history-heading" class="mb-3 text-xl font-semibold">Lịch đã đặt</h2>
     @if (bookings.isLoading()) {
       <p role="status" class="text-sm text-gray-600">Đang tải lịch chụp…</p>
     } @else if (bookings.error()) {
       <p role="alert" class="text-sm text-red-700">Không tải được lịch chụp.</p>
-      <button type="button" (click)="bookings.reload()" class="text-blue-700 underline">Thử lại</button>
+      <button type="button" (click)="bookings.reload()" class="text-brand-700 underline">Thử lại</button>
     } @else if (bookings.hasValue()) {
       <ul class="space-y-2">
         @for (booking of bookings.value(); track booking.id) {
           <li>
             <a [routerLink]="['/profile/bookings', booking.id]"
-               class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 p-3 text-sm hover:border-blue-400">
+               class="surface flex flex-wrap items-center justify-between gap-3 p-4 text-sm hover:border-brand-400">
               <div>
-                <p class="font-semibold text-blue-700">{{ booking.serviceName }}</p>
+                <p class="font-semibold text-brand-700">{{ booking.serviceName }}</p>
                 <p class="text-gray-600">{{ booking.startUtc | date: 'dd/MM/yyyy HH:mm' : '+0700' }}</p>
               </div>
               <span class="rounded-md px-2 py-1" [class]="statusClass(booking.status)">{{ statusLabel(booking.status) }}</span>

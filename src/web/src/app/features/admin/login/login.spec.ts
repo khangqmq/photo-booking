@@ -69,6 +69,23 @@ describe('Login', () => {
     fixture.detectChanges();
   });
 
+  it('cho xem rồi ẩn mật khẩu mà không gửi form', () => {
+    type('#password', 'mat-khau-mau');
+    const password = el().querySelector<HTMLInputElement>('#password')!;
+    const toggle = el().querySelector<HTMLButtonElement>('button[aria-controls="password"]')!;
+    expect(password.type).toBe('password');
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(password.type).toBe('text');
+    expect(password.value).toBe('mat-khau-mau');
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(password.type).toBe('password');
+    http.expectNone('/api/auth/csrf');
+  });
+
   // TEST 1
   it('chưa nhập gì thì không gọi API', async () => {
     await submit();

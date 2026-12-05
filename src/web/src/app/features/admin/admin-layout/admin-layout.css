@@ -1,0 +1,87 @@
+.admin-shell {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: 15rem minmax(0, 1fr);
+}
+
+.admin-rail {
+  position: sticky;
+  top: 0;
+  display: flex;
+  height: 100dvh;
+  flex-direction: column;
+  gap: 1.6rem;
+  overflow: auto;
+  padding: 1.5rem 1rem;
+  background: var(--color-brand-950);
+  color: white;
+}
+
+.admin-wordmark {
+  width: fit-content;
+  padding-inline: .7rem;
+  font-size: 1.55rem;
+  font-weight: 850;
+  letter-spacing: -.065em;
+}
+
+.admin-wordmark span { color: var(--color-lime-accent); }
+
+.admin-nav { display: grid; gap: .35rem; }
+
+.admin-nav a, .public-link {
+  border-radius: .6rem;
+  padding: .65rem .75rem;
+  color: var(--color-brand-100);
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.admin-nav a:hover, .public-link:hover { background: var(--color-brand-800); }
+.admin-nav a.active { background: var(--color-lime-accent); color: var(--color-brand-950); }
+.admin-rail a:focus-visible { outline-color: var(--color-lime-accent); }
+
+.public-link {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-top: auto;
+}
+
+.admin-workspace { min-width: 0; }
+
+.admin-header {
+  display: flex;
+  min-height: 4.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  border-bottom: 1px solid var(--studio-line);
+  padding: .75rem clamp(1rem, 4vw, 2.5rem);
+  background: white;
+}
+
+.admin-label { font-weight: 750; }
+.admin-account { display: flex; min-width: 0; align-items: center; gap: .65rem; font-size: .875rem; }
+.admin-email { min-width: 0; overflow: hidden; color: var(--studio-muted); text-overflow: ellipsis; white-space: nowrap; }
+.admin-logout {
+  flex: none;
+  cursor: pointer;
+  border: 1px solid var(--studio-line);
+  border-radius: .55rem;
+  padding: .45rem .7rem;
+  background: var(--color-brand-50);
+  font-weight: 650;
+}
+
+.admin-logout:hover { background: var(--color-brand-100); }
+
+@media (max-width: 48rem) {
+  .admin-shell { grid-template-columns: minmax(0, 1fr); }
+  .admin-rail { position: static; height: auto; gap: .7rem; padding: .8rem 1rem; }
+  .admin-wordmark { padding-inline: 0; font-size: 1.35rem; }
+  .admin-nav { display: flex; flex-wrap: wrap; }
+  .admin-nav a, .public-link { padding: .45rem .55rem; }
+  .public-link { width: fit-content; margin-top: 0; }
+}

@@ -1,14 +1,14 @@
 <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
   <h1 class="text-2xl font-bold text-gray-900">Thư viện ảnh</h1>
-  <a routerLink="/gallery" class="font-semibold text-blue-700 underline">Xem thư viện công khai</a>
+  <a routerLink="/gallery" class="font-semibold text-brand-700 underline">Xem thư viện công khai</a>
 </header>
 
-<form class="mb-6 rounded-xl border border-gray-200 bg-white p-4" (submit)="$event.preventDefault(); upload()">
+<form class="surface mb-6 p-5" (submit)="$event.preventDefault(); upload()">
   <label for="gallery-files" class="block font-semibold text-gray-900">Chọn ảnh để đăng</label>
   <p id="gallery-file-help" class="mt-1 text-sm text-gray-600">JPEG, PNG hoặc WebP, tối đa 5 MB mỗi ảnh.</p>
   <input id="gallery-files" #files type="file" accept="image/jpeg,image/png,image/webp" multiple
          aria-describedby="gallery-file-help" [disabled]="busy()" (change)="select(files)"
-         class="mt-3 block max-w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:font-semibold file:text-blue-800" />
+         class="mt-3 block max-w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-800" />
   @if (selected().length) {
     <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
       @for (photo of selected(); track photo) {
@@ -20,7 +20,7 @@
     </ul>
   }
   <button type="submit" [disabled]="busy() || !selected().length"
-          class="mt-4 rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-50">
+          class="mt-4 primary-action px-4 py-2 disabled:opacity-50">
     {{ busy() ? 'Đang xử lý…' : 'Đăng ảnh' }}
   </button>
 </form>
@@ -49,7 +49,7 @@
   @if (result.photos.length) {
     <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       @for (photo of result.photos; track photo.id) {
-        <li class="min-w-0 overflow-hidden rounded-xl border border-gray-200 bg-white">
+        <li class="surface overflow-hidden">
           <img [src]="'/api/gallery/' + photo.id" [alt]="photo.name" loading="lazy" class="aspect-square w-full object-cover" />
           <div class="flex items-center justify-between gap-2 p-2 text-sm">
             <p class="min-w-0 truncate text-gray-700" [title]="photo.name">{{ photo.name }}</p>
@@ -74,7 +74,7 @@
       }
     </ul>
   } @else {
-    <p class="rounded-lg border border-gray-200 bg-white p-4 text-gray-600">Trang này chưa có ảnh.</p>
+    <p class="surface p-4 text-gray-600">Trang này chưa có ảnh.</p>
   }
 
   @if (page() > 1 || result.hasMore) {

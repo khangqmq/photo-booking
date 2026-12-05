@@ -1,7 +1,7 @@
 <div class="mb-4 flex items-center justify-between">
   <h1 class="text-2xl font-bold text-gray-900">Gói chụp</h1>
   <button type="button" (click)="startNew()"
-          class="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700">
+          class="primary-action px-4 py-2">
     + Thêm gói
   </button>
 </div>
@@ -16,7 +16,7 @@
 
 @if (formOpen()) {
   <form [formGroup]="form" (ngSubmit)="save()" novalidate
-        class="mb-6 grid gap-4 rounded-xl border bg-white p-5">
+        class="mb-6 grid gap-4 surface p-5">
     <h2 class="text-lg font-bold">{{ editingId() === null ? 'Thêm gói mới' : 'Sửa gói chụp' }}</h2>
 
     <div>
@@ -67,8 +67,7 @@
 
     <div class="flex gap-3">
       <button type="submit" [disabled]="saving()"
-              class="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white
-                     hover:bg-blue-700 disabled:opacity-50">
+              class="primary-action px-4 py-2 disabled:opacity-50">
         {{ saving() ? 'Đang lưu...' : 'Lưu' }}
       </button>
       <button type="button" (click)="closeForm()"
@@ -84,20 +83,20 @@
 @if (loading()) {
   <p class="text-gray-600" aria-live="polite">Đang tải...</p>
 } @else {
-  <div class="overflow-x-auto rounded-xl border bg-white">
+  <div class="surface overflow-x-auto">
     <table class="w-full min-w-[34rem] text-left text-sm">
-      <thead class="border-b bg-gray-50 text-gray-700">
+      <thead class="border-b border-brand-100 bg-brand-50 text-brand-900">
         <tr>
           <th class="p-3">Tên gói</th>
           <th class="p-3">Thời lượng</th>
           <th class="p-3">Giá</th>
           <th class="p-3">Trạng thái</th>
-          <th class="p-3"><span class="sr-only">Thao tác</span></th>
+          <th scope="col" class="p-3 text-right">Thao tác</th>
         </tr>
       </thead>
       <tbody>
         @for (s of items(); track s.id) {
-          <tr class="border-b last:border-0">
+          <tr class="border-b border-brand-100 last:border-0">
             <td class="p-3 font-medium text-gray-900">{{ s.name }}</td>
             <td class="p-3">{{ s.durationMinutes }} phút</td>
             <td class="p-3">{{ s.price | currency: 'VND' : 'symbol' : '1.0-0' }}</td>

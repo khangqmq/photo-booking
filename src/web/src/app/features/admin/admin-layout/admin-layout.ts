@@ -6,6 +6,7 @@ import { AuthService } from '../../../core/auth.service';
   selector: 'app-admin-layout',
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
   templateUrl: './admin-layout.html',
+  styleUrl: './admin-layout.css',
 })
 export class AdminLayout {
   auth = inject(AuthService);
@@ -13,6 +14,7 @@ export class AdminLayout {
 
   links = [
     { path: '/admin/bookings', label: 'Đơn đặt lịch' },
+    { path: '/admin/revenue', label: 'Doanh thu' },
     { path: '/admin/services', label: 'Gói chụp' },
     { path: '/admin/gallery', label: 'Thư viện ảnh' },
     { path: '/admin/working-hours', label: 'Giờ làm việc' },

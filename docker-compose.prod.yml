@@ -34,6 +34,9 @@ services:
       Cors__Origins__0: "https://${DOMAIN}"
 
       App__PublicBaseUrl: "https://${DOMAIN}"
+      Supabase__Url: ${SUPABASE_URL:-}
+      Supabase__PublishableKey: ${SUPABASE_PUBLISHABLE_KEY:-}
+      Supabase__CallbackUrl: ${SUPABASE_CALLBACK_URL:-https://${DOMAIN}/api/customer/google/callback}
 
       Admin__Email: ${ADMIN_EMAIL}
       Admin__Password: ${ADMIN_PASSWORD}

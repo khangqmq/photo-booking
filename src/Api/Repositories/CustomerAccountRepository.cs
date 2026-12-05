@@ -13,16 +13,23 @@ public class CustomerAccountRepository(AppDbContext db, UserManager<IdentityUser
                 u.Email, u.PhoneNumber))
             .FirstOrDefaultAsync(ct);
 
-    public async Task<IdentityResult> CreateAsync(IdentityUser user, string password, string? name, CancellationToken ct)
+    public async Task<IdentityResult> CreateAsync(IdentityUser user, string? password, string? name, CancellationToken ct,
+        UserLoginInfo? externalLogin = null)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         try
         {
-            var result = await users.CreateAsync(user, password);
+            var result = password is null ? await users.CreateAsync(user) : await users.CreateAsync(user, password);
             if (!result.Succeeded) return result;
 
             result = await users.AddToRoleAsync(user, "Customer");
             if (!result.Succeeded) return result;
+
+            if (externalLogin is not null)
+            {
+                result = await users.AddLoginAsync(user, externalLogin);
+                if (!result.Succeeded) return result;
+            }
 
             if (name is not null)
             {

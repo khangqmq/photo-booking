@@ -1,12 +1,12 @@
 <h1 class="mb-2 text-2xl font-bold text-gray-900">Giờ làm việc</h1>
 <p class="mb-4 text-sm text-gray-600">
-  Tick ngày studio mở cửa và chọn giờ mở, giờ đóng. Ngày không tick là ngày nghỉ hằng tuần.
+  Chọn các ngày studio mở cửa và đặt giờ làm việc cho từng ngày.
 </p>
 
 @if (loading()) {
   <p class="text-gray-600" aria-live="polite">Đang tải...</p>
 } @else {
-  <ul class="divide-y rounded-xl border bg-white">
+  <ul class="surface divide-y divide-brand-100">
     @for (r of rows(); track r.day; let i = $index) {
       <li class="flex flex-wrap items-center gap-4 p-4">
         <label class="flex w-40 items-center gap-2 font-medium text-gray-900">
@@ -15,7 +15,7 @@
         </label>
 
         @if (r.open) {
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <label [for]="'start-' + r.day" class="sr-only">Giờ mở {{ r.label }}</label>
             <input [id]="'start-' + r.day" type="time" [value]="r.start"
                    (change)="setTime(i, 'start', $event)"
@@ -41,8 +41,7 @@
   }
 
   <button type="button" (click)="save()" [disabled]="saving()"
-          class="mt-4 rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white
-                 hover:bg-blue-700 disabled:opacity-50">
+          class="mt-4 primary-action px-5 py-3 disabled:opacity-50">
     {{ saving() ? 'Đang lưu...' : 'Lưu giờ làm việc' }}
   </button>
 }

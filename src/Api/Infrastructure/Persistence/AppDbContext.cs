@@ -40,6 +40,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(x => x.LoyaltyDiscount).HasPrecision(12, 0);
             e.Property(x => x.MakeupFee).HasPrecision(12, 0);
             e.Property(x => x.OvertimePer10Minutes).HasPrecision(12, 0);
+            e.Property(x => x.RecognizedRevenue).HasPrecision(18, 0);
             e.HasIndex(x => x.ManageToken).IsUnique();
             e.HasIndex(x => x.StartUtc);
             e.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.CustomerId)

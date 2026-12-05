@@ -1,5 +1,19 @@
 import { BookingPricing } from './booking.model';
 
+export interface RevenueDay {
+  date: string;
+  revenue: number;
+  completedCount: number;
+  unpricedCount: number;
+}
+
+export interface RevenueReport {
+  totalRevenue: number;
+  completedCount: number;
+  unpricedCount: number;
+  daily: RevenueDay[];
+}
+
 export interface AdminServiceDto {
   id: number;
   name: string;

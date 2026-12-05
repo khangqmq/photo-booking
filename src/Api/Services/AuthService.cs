@@ -10,8 +10,36 @@ public class AuthService(SignInManager<IdentityUser> signIn, UserManager<Identit
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrEmpty(request.Password)) return false;
         var user = await users.FindByNameAsync(request.Email.Trim());
         return user is not null && await users.IsInRoleAsync(user, role) &&
+            await users.HasPasswordAsync(user) &&
             (await signIn.PasswordSignInAsync(user, request.Password,
                 isPersistent: false, lockoutOnFailure: role != "Admin")).Succeeded;
+    }
+
+    public async Task<Result<bool>> SignInGoogleCustomerAsync(VerifiedGoogleUser identity, CancellationToken ct)
+    {
+        const string provider = "Google";
+        var email = NormalizeEmail(identity.Email);
+        if (email is null) return Result<bool>.Fail("Email Google không hợp lệ.", ErrorKind.Invalid);
+
+        var user = await users.FindByLoginAsync(provider, identity.Subject);
+        if (user is null)
+        {
+            if (await users.FindByNameAsync(email) is not null)
+                return Result<bool>.Fail("Email này đã được sử dụng.");
+
+            user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true };
+            var name = identity.Name?.Trim();
+            var created = await accounts.CreateAsync(user, password: null,
+                name is { Length: > 0 and <= 100 } ? name : null, ct, new(provider, identity.Subject, "Google"));
+            if (!created.Succeeded)
+                return Result<bool>.Fail("Không tạo được tài khoản Google.", ErrorKind.Invalid);
+        }
+        if (!await users.IsInRoleAsync(user, "Customer") || !await signIn.CanSignInAsync(user) ||
+            await users.IsLockedOutAsync(user))
+            return Result<bool>.Fail("Không đăng nhập được tài khoản Google.", ErrorKind.Invalid);
+
+        await signIn.SignInAsync(user, isPersistent: false, authenticationMethod: provider);
+        return Result<bool>.Ok(true);
     }
 
     public async Task<Result<bool>> RegisterCustomerAsync(RegisterCustomerRequest request, CancellationToken ct)

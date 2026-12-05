@@ -3,12 +3,71 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
+using System.Text;
 using Shouldly;
 using Xunit;
 
 [Collection("api")]
 public class CustomerApiTests(ApiFactory factory)
 {
+    [Fact]
+    public async Task Supabase_google_sign_in_uses_pkce_and_creates_a_customer_session()
+    {
+        using var app = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Supabase:Url"] = "https://project.supabase.co",
+                ["Supabase:PublishableKey"] = "test-key",
+                ["Supabase:CallbackUrl"] = "https://localhost/api/customer/google/callback",
+            }));
+            builder.ConfigureServices(services => services.AddHttpClient("SupabaseGoogleAuth")
+                .ConfigurePrimaryHttpMessageHandler(() => new GoogleTokenHandler()));
+        });
+        using var browser = app.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        const string flow = "/api/customer/google";
+        (await browser.GetAsync(flow + "/callback?code=mock-code")).Headers.Location!.OriginalString
+            .ShouldStartWith("/account/login?google=");
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var start = await browser.GetAsync(flow + "?returnTo=%2Fprofile");
+            start.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+            var redirect = start.Headers.Location!;
+            redirect.Host.ShouldBe("project.supabase.co");
+            redirect.Query.ShouldContain("code_challenge_method=s256");
+            var callback = await browser.GetAsync(flow + "/callback?code=mock-code");
+            callback.Headers.Location!.OriginalString.ShouldBe("/profile");
+            var session = await browser.GetFromJsonAsync<JsonElement>("/api/customer/session");
+            session.GetProperty("email").GetString().ShouldBe("google-customer@example.com");
+            session.GetProperty("name").GetString().ShouldBe("Google Customer");
+            (await browser.GetAsync("/api/admin/services")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        }
+        (await browser.GetAsync(flow + "/callback?code=mock-code")).Headers.Location!.OriginalString
+            .ShouldStartWith("/account/login?google=");
+    }
+
+    private sealed class GoogleTokenHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            request.RequestUri!.AbsolutePath.ShouldBe("/auth/v1/token");
+            request.RequestUri.Query.ShouldBe("?grant_type=pkce");
+            request.Headers.GetValues("apikey").Single().ShouldBe("test-key");
+            using var payload = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            payload.RootElement.GetProperty("auth_code").GetString().ShouldBe("mock-code");
+            payload.RootElement.GetProperty("code_verifier").GetString()!.Length.ShouldBeGreaterThanOrEqualTo(43);
+            return new(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""
+                    {"user":{"email":"google-customer@example.com","identities":[{"provider":"google",
+                      "identity_data":{"sub":"google-subject-1","email":"google-customer@example.com",
+                        "email_verified":true,"full_name":"Google Customer"}}]}}
+                    """, Encoding.UTF8, "application/json")
+            };
+        }
+    }
+
     [Fact]
     public async Task Customers_are_still_locked_after_repeated_wrong_passwords()
     {

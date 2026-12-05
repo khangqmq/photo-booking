@@ -1,15 +1,15 @@
-<div class="mx-auto max-w-3xl p-5 py-8">
-  <a routerLink="/profile" class="mb-5 inline-block text-blue-700 underline">Quay lại lịch đã đặt</a>
+<div class="page-frame max-w-4xl">
+  <a routerLink="/profile" class="mb-5 inline-block text-brand-700 underline">Quay lại lịch đã đặt</a>
   @if (detail.isLoading()) {
     <p role="status" class="text-gray-600">Đang tải chi tiết lịch chụp…</p>
   } @else if (notFound()) {
     <p role="alert" class="text-gray-700">Không tìm thấy lịch chụp.</p>
   } @else if (detail.error()) {
     <p role="alert" class="text-red-700">Không tải được chi tiết lịch chụp.</p>
-    <button type="button" (click)="detail.reload()" class="text-blue-700 underline">Thử lại</button>
+    <button type="button" (click)="detail.reload()" class="text-brand-700 underline">Thử lại</button>
   } @else if (detail.hasValue()) {
     @let item = detail.value();
-    <dl class="grid gap-4 rounded-xl border border-gray-200 p-4 sm:grid-cols-2">
+    <dl class="surface grid gap-4 p-5 sm:grid-cols-2 md:p-7">
       <div>
         <dt class="text-sm text-gray-600">Gói chụp</dt>
         <dd class="font-semibold">{{ item.booking.serviceName }}</dd>

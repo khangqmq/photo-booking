@@ -75,6 +75,10 @@ namespace PhotoBooking.Api.Infrastructure.Persistence.Migrations
                         .HasPrecision(12)
                         .HasColumnType("decimal(12,0)");
 
+                    b.Property<decimal?>("RecognizedRevenue")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
                     b.Property<DateTime?>("ReminderSentUtc")
                         .HasColumnType("datetime2");
 

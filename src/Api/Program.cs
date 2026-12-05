@@ -56,6 +56,8 @@ builder.Services.AddScoped<CatalogRepository>();
 builder.Services.AddScoped<EmailOutboxRepository>();
 builder.Services.AddScoped<AdminBookingService>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddHttpClient<SupabaseGoogleAuth>(http => http.Timeout = TimeSpan.FromSeconds(15))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddScoped<CustomerAccountRepository>();
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<ScheduleService>();

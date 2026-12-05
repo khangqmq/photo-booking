@@ -24,7 +24,7 @@ describe('BookingPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const greeting = page.querySelector('header a[href="/profile"]')!;
+    const greeting = page.querySelector('header .account a[href="/profile"]')!;
     const logout = page.querySelector('header button')!;
     expect(greeting.textContent).toContain('Chào Nguyễn An');
     expect(greeting.getAttribute('href')).toBe('/profile');
@@ -37,9 +37,9 @@ describe('BookingPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(page.querySelector('header h1')?.textContent).toContain('Thư viện ảnh');
-    expect(page.querySelector('header a[href="/profile"]')?.textContent).toContain('Chào Nguyễn An');
-    expect(page.querySelector('aside a[href="/gallery"]')?.getAttribute('aria-current')).toBe('page');
+    expect(page.querySelector('main h1')?.textContent).toContain('Thư viện ảnh');
+    expect(page.querySelector('header .account a[href="/profile"]')?.textContent).toContain('Chào Nguyễn An');
+    expect(page.querySelector('header nav a[href="/gallery"]')?.getAttribute('aria-current')).toBe('page');
     const contacts = Array.from(page.querySelectorAll<HTMLAnchorElement>('footer a'), link => link.hostname);
     expect(contacts).toEqual(['www.instagram.com', 'www.threads.com', 'www.tiktok.com']);
 
@@ -49,7 +49,7 @@ describe('BookingPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(page.querySelector('header a[href="/account/login"]')?.textContent).toContain('Đăng nhập');
-    expect(page.querySelector('header h1')?.textContent).toContain('Thư viện ảnh');
+    expect(page.querySelector('main h1')?.textContent).toContain('Thư viện ảnh');
 
     http.expectNone('/api/customer/bookings');
     http.verify();

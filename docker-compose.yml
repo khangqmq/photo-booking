@@ -32,6 +32,9 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: 'Server=db,1433;Database=photobooking;User Id=sa;Password="${LOCAL_DB_PASSWORD:-Quockh@ng0610}";Encrypt=True;TrustServerCertificate=True'
       App__PublicBaseUrl: http://localhost:8080
+      Supabase__Url: ${SUPABASE_URL:-}
+      Supabase__PublishableKey: ${SUPABASE_PUBLISHABLE_KEY:-}
+      Supabase__CallbackUrl: ${SUPABASE_CALLBACK_URL:-http://127.0.0.1:8080/api/customer/google/callback}
       Admin__Email: ${ADMIN_EMAIL:-}
       Admin__Password: ${ADMIN_PASSWORD:-}
       Email__Host: mailpit

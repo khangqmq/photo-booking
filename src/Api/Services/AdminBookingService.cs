@@ -35,6 +35,7 @@ public class AdminBookingService(BookingRepository repository, TimeProvider cloc
                 return Result<AdminBookingDetail>.Fail("Giờ kết thúc thực tế không thể ở tương lai.");
 
             booking.ActualMinutes = (int)elapsed.TotalMinutes;
+            booking.RecognizedRevenue = BookingPriceDto.From(booking).Total;
         }
 
         booking.StudioNote = string.IsNullOrEmpty(note) ? null : note;
@@ -68,6 +69,17 @@ public class AdminBookingService(BookingRepository repository, TimeProvider cloc
     public Task<Result<AdminBookingDto>> CompleteAsync(Guid id, BookingActionRequest request, CancellationToken ct) =>
         ChangeStatusAsync(id, request, BookingStatus.Completed, ct);
 
+    public async Task<Result<RevenueDto>> RevenueAsync(DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        if (from == DateOnly.MinValue || to == DateOnly.MaxValue || to < from || to.DayNumber - from.DayNumber >= 366)
+            return Result<RevenueDto>.Fail("Khoảng ngày không hợp lệ (tối đa 366 ngày).", ErrorKind.Invalid);
+
+        var daily = await repository.ListRevenueAsync(
+            VietnamTime.ToUtc(from, TimeSpan.Zero), VietnamTime.ToUtc(to.AddDays(1), TimeSpan.Zero), ct);
+        return Result<RevenueDto>.Ok(new(daily.Sum(day => day.Revenue), daily.Sum(day => day.CompletedCount),
+            daily.Sum(day => day.UnpricedCount), daily));
+    }
+
     async Task<Result<AdminBookingDto>> ChangeStatusAsync(Guid id, BookingActionRequest request,
         BookingStatus status, CancellationToken ct)
     {
@@ -94,6 +106,7 @@ public class AdminBookingService(BookingRepository repository, TimeProvider cloc
         {
             if (booking.Status != BookingStatus.Confirmed || booking.StartUtc > clock.GetUtcNow().UtcDateTime)
                 return Result<AdminBookingDto>.Fail("Chỉ hoàn thành đơn đã xác nhận khi đã đến giờ chụp.");
+            booking.RecognizedRevenue = BookingPriceDto.From(booking).Total;
         }
         else
         {

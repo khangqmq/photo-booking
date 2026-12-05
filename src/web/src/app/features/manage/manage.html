@@ -1,4 +1,4 @@
-<div class="mx-auto max-w-2xl p-4 md:p-6">
+<div class="page-frame max-w-3xl">
 
   @if (booking.isLoading()) {
 
@@ -12,7 +12,7 @@
 
   } @else if (booking.value(); as b) {
 
-    <dl class="grid grid-cols-[8rem_1fr] gap-3 rounded-xl border border-gray-200 p-5">
+    <dl class="surface grid grid-cols-[minmax(6rem,8rem)_minmax(0,1fr)] gap-3 p-5">
       <dt class="font-semibold">Gói chụp</dt>
       <dd>{{ b.serviceName }}</dd>
       <dt class="font-semibold">Thời gian</dt>

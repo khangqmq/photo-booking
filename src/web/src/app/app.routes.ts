@@ -15,8 +15,6 @@ const customerRoutes: Routes = [
     title: 'Thư viện ảnh',
   },
   { path: 'done', component: Done, title: 'Đặt lịch thành công' },
-  { path: 'account/login', loadComponent: customerAuth, title: 'Đăng nhập khách hàng' },
-  { path: 'account/register', loadComponent: customerAuth, data: { register: true }, title: 'Tạo tài khoản' },
   {
     path: 'profile',
     resolve: { profile: loadCustomerProfile },
@@ -37,6 +35,8 @@ const customerRoutes: Routes = [
 ];
 
 export const routes: Routes = [
+  { path: 'account/login', loadComponent: customerAuth, title: 'Đăng nhập khách hàng' },
+  { path: 'account/register', loadComponent: customerAuth, data: { register: true }, title: 'Tạo tài khoản' },
   { path: '', component: CustomerLayout, children: customerRoutes },
   {
     path: 'admin/login',

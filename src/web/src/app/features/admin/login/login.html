@@ -1,42 +1,51 @@
-<main class="flex min-h-screen items-center justify-center bg-gray-50 p-4">
-  <form [formGroup]="form" (ngSubmit)="submit()" novalidate
-        class="w-full max-w-sm space-y-5 rounded-xl border bg-white p-6 shadow-sm">
+<main class="auth-stage">
+  <div class="auth-card">
+    <header class="auth-heading">
+      <a class="auth-brand" routerLink="/" aria-label="thereal.binn — Trang đặt lịch">
+        <span aria-hidden="true">✦</span><span>thereal.binn</span>
+      </a>
+      <h1>Đăng nhập quản trị</h1>
+    </header>
 
-    <h1 class="text-2xl font-bold text-gray-900">Đăng nhập quản trị</h1>
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="auth-form">
+      <div class="auth-field">
+        <label for="email">Email</label>
+        <div class="auth-input-wrap">
+          <span class="auth-field-icon mail" aria-hidden="true"></span>
+          <input id="email" type="email" formControlName="email" autocomplete="username"
+                 class="auth-input" placeholder="name@example.com" [attr.aria-invalid]="invalid('email')" />
+        </div>
+        @if (invalid('email')) {
+          <p role="alert" class="text-sm text-red-700">Vui lòng nhập email hợp lệ.</p>
+        }
+      </div>
 
-    <div>
-      <label for="email" class="mb-1 block text-sm font-semibold text-gray-700">Email</label>
-      <input id="email" type="email" formControlName="email" autocomplete="username"
-             class="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none
-                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-             [attr.aria-invalid]="invalid('email')" />
-      @if (invalid('email')) {
-        <p role="alert" class="mt-1 text-sm text-red-700">Vui lòng nhập email hợp lệ.</p>
+      <div class="auth-field">
+        <label for="password">Mật khẩu</label>
+        <div class="auth-input-wrap">
+          <span class="auth-field-icon lock" aria-hidden="true"></span>
+          <input id="password" [type]="passwordVisible() ? 'text' : 'password'" formControlName="password"
+                 autocomplete="current-password" class="auth-input" [attr.aria-invalid]="invalid('password')" />
+          <button type="button" class="auth-toggle" aria-controls="password"
+                  [attr.aria-label]="passwordVisible() ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
+                  (click)="passwordVisible.set(!passwordVisible())">
+            <span class="auth-eye" [class.visible]="passwordVisible()" aria-hidden="true"></span>
+          </button>
+        </div>
+        @if (invalid('password')) {
+          <p role="alert" class="text-sm text-red-700">Vui lòng nhập mật khẩu.</p>
+        }
+      </div>
+
+      @if (error()) {
+        <p role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          {{ error() }}
+        </p>
       }
-    </div>
 
-    <div>
-      <label for="password" class="mb-1 block text-sm font-semibold text-gray-700">Mật khẩu</label>
-      <input id="password" type="password" formControlName="password"
-             autocomplete="current-password"
-             class="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none
-                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-             [attr.aria-invalid]="invalid('password')" />
-      @if (invalid('password')) {
-        <p role="alert" class="mt-1 text-sm text-red-700">Vui lòng nhập mật khẩu.</p>
-      }
-    </div>
-
-    @if (error()) {
-      <p role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-        {{ error() }}
-      </p>
-    }
-
-    <button type="submit" [disabled]="submitting()"
-            class="w-full rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white
-                   hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-      {{ submitting() ? 'Đang đăng nhập...' : 'Đăng nhập' }}
-    </button>
-  </form>
+      <button type="submit" [disabled]="submitting()" class="auth-submit">
+        {{ submitting() ? 'Đang đăng nhập…' : 'Đăng nhập' }} <span aria-hidden="true">→</span>
+      </button>
+    </form>
+  </div>
 </main>

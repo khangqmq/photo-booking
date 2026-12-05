@@ -5,7 +5,7 @@
 
 <!-- ==================== BỘ LỌC ==================== -->
 
-<div class="mb-6 flex flex-wrap items-end gap-3 rounded-xl border bg-white p-4">
+<div class="surface mb-6 flex flex-wrap items-end gap-3 p-4">
 
   <!-- Ngày bắt đầu -->
   <div>
@@ -61,7 +61,7 @@
   </div>
 
   <!-- Chọn nhanh ngày -->
-  <div class="flex gap-2">
+  <div class="flex flex-wrap gap-2">
 
     <button
       type="button"
@@ -92,7 +92,7 @@
 @if (message()) {
   <p
     role="alert"
-    class="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-blue-900">
+    class="mb-4 rounded-lg border border-brand-200 bg-brand-50 p-3 text-brand-900">
     {{ message() }}
   </p>
 }
@@ -118,7 +118,7 @@
 
 } @else if (groups().length === 0) {
 
-  <p class="rounded-lg bg-white p-6 text-center text-gray-500">
+  <p class="surface p-6 text-center text-gray-600">
     Không có đơn nào trong khoảng ngày này.
   </p>
 
@@ -137,7 +137,7 @@
 
         @for (booking of group.items; track booking.id) {
 
-          <li class="rounded-xl border bg-white p-4">
+          <li class="surface p-4">
 
             <div class="flex flex-wrap items-start justify-between gap-3">
 
@@ -162,7 +162,7 @@
                   {{ booking.serviceName }}
                 </p>
 
-                <p class="mt-1 text-sm text-gray-600">
+                <p class="mt-1 text-sm text-gray-600 wrap-anywhere">
                   {{ booking.customerName }}
                   ·
                   {{ booking.customerPhone }}
@@ -179,9 +179,9 @@
               </div>
 
               <!-- Nút thao tác -->
-              <div class="flex gap-2">
+              <div class="flex flex-wrap gap-2">
                 <a [routerLink]="['/admin/bookings', booking.id]"
-                   class="rounded-lg border px-3 py-2 text-sm font-medium text-blue-700 hover:bg-gray-50">Chi tiết</a>
+                   class="rounded-lg border px-3 py-2 text-sm font-medium text-brand-700 hover:bg-gray-50">Chi tiết</a>
 
                 @if (booking.status === 'Pending') {
 
@@ -230,7 +230,7 @@
 
 @if (bookings.hasValue() && !bookings.error()) {
 
-  <div class="mt-6 flex items-center justify-center gap-4">
+  <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
 
     <!-- Trang trước -->
     <button

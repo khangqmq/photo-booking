@@ -1,4 +1,4 @@
-<div class="mx-auto max-w-6xl px-4 py-8 md:px-8">
+<div class="page-frame">
   @if (gallery.isLoading()) {
     <p role="status" class="text-gray-600">Đang tải ảnh…</p>
   } @else if (gallery.error()) {
@@ -9,27 +9,27 @@
   } @else if (gallery.hasValue()) {
     @let result = gallery.value();
     @if (result.photos.length) {
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5">
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 lg:grid-cols-4">
         @for (photo of result.photos; track photo.id) {
-          <button type="button" class="group overflow-hidden rounded-xl bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700"
+          <button type="button" class="surface group overflow-hidden bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700"
                   [attr.aria-label]="'Xem ảnh ' + photo.name" (click)="open(photo, viewer)">
             <img [src]="'/api/gallery/' + photo.id" [alt]="photo.name" loading="lazy" decoding="async"
-                 class="aspect-square h-auto w-full object-cover transition duration-300 group-hover:scale-105 motion-reduce:transition-none" />
+                 class="aspect-[4/5] h-auto w-full object-cover transition duration-300 group-hover:scale-105 motion-reduce:transition-none" />
           </button>
         }
       </div>
     } @else {
-      <p class="rounded-xl border border-gray-200 bg-gray-50 px-6 py-12 text-center text-gray-600">
+      <p class="surface px-6 py-12 text-center text-gray-600">
         Thư viện chưa có ảnh.
       </p>
     }
 
     @if (page() > 1 || result.hasMore) {
       <nav aria-label="Trang ảnh" class="mt-6 flex items-center justify-between gap-3 text-sm">
-        <button type="button" class="rounded-lg border px-3 py-2 disabled:opacity-40" [disabled]="page() === 1"
+        <button type="button" class="rounded-lg border border-brand-200 bg-white px-3 py-2 disabled:opacity-40" [disabled]="page() === 1"
                 (click)="page.set(page() - 1)">Trang trước</button>
         <span>Trang {{ page() }}</span>
-        <button type="button" class="rounded-lg border px-3 py-2 disabled:opacity-40" [disabled]="!result.hasMore"
+        <button type="button" class="rounded-lg border border-brand-200 bg-white px-3 py-2 disabled:opacity-40" [disabled]="!result.hasMore"
                 (click)="page.set(page() + 1)">Trang sau</button>
       </nav>
     }

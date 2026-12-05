@@ -24,6 +24,11 @@ export const ADMIN_ROUTES: Routes = [
         title: 'Gói chụp',
       },
       {
+        path: 'revenue',
+        loadComponent: () => import('./admin-revenue/admin-revenue').then((m) => m.AdminRevenue),
+        title: 'Thống kê doanh thu',
+      },
+      {
         path: 'gallery',
         loadComponent: () => import('./admin-gallery/admin-gallery').then((m) => m.AdminGallery),
         title: 'Quản lý thư viện ảnh',

@@ -52,6 +52,7 @@ public class Booking
     public decimal? MakeupFee { get; set; }
     public decimal? OvertimePer10Minutes { get; set; }
     public int? ActualMinutes { get; set; }
+    public decimal? RecognizedRevenue { get; set; }
     public required string ManageToken { get; set; }
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
     public DateTime? ReminderSentUtc { get; set; }

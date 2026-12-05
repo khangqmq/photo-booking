@@ -248,7 +248,12 @@ public class AdminApiTests(ApiFactory f)
         (await admin.PostAsJsonAsync(path + "/complete", new { confirmed.Version }))
             .StatusCode.ShouldBe(HttpStatusCode.Conflict);
 
-        var actualStart = DateTime.UtcNow.Date.AddDays(-2).AddHours(16); // 23:00 giờ Việt Nam
+        var actualStart = DateTime.UtcNow.Date.AddDays(-2).AddHours(17); // 00:00 giờ Việt Nam
+        var date = DateOnly.FromDateTime(VietnamTime.FromUtc(actualStart)).ToString("yyyy-MM-dd");
+        var revenuePath = $"/api/admin/revenue?from={date}&to={date}";
+        (await customer.GetAsync(revenuePath)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var before = await admin.GetFromJsonAsync<System.Text.Json.JsonElement>(revenuePath);
+        before.GetProperty("completedCount").GetInt32().ShouldBe(0);
         using (var scope = f.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -267,6 +272,8 @@ public class AdminApiTests(ApiFactory f)
         complete.StatusCode.ShouldBe(HttpStatusCode.OK);
         var completed = (await complete.Content.ReadFromJsonAsync<AdminBookingDto>())!;
         completed.Status.ShouldBe("Completed");
+        var earned = await admin.GetFromJsonAsync<System.Text.Json.JsonElement>(revenuePath);
+        earned.GetProperty("totalRevenue").GetDecimal().ShouldBe(620000m);
         detail = (await admin.GetFromJsonAsync<AdminBookingDetail>(path))!;
         detail.Pricing.ActualEndUtc.ShouldBeNull();
 
@@ -289,6 +296,14 @@ public class AdminApiTests(ApiFactory f)
         customerDetail.Booking.Pricing!.ActualEndUtc.ShouldBe(actualStart.AddMinutes(71));
         customerDetail.Booking.Pricing!.OvertimeFee.ShouldBe(100000m);
         customerDetail.Booking.Pricing.Total.ShouldBe(720000m);
+        var revenue = await admin.GetFromJsonAsync<System.Text.Json.JsonElement>(revenuePath);
+        revenue.GetProperty("totalRevenue").GetDecimal().ShouldBe(720000m);
+        revenue.GetProperty("completedCount").GetInt32().ShouldBe(1);
+        revenue.GetProperty("daily")[0].GetProperty("date").GetString().ShouldBe(date);
+        using var revenueScope = f.Services.CreateScope();
+        var revenueDb = revenueScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await revenueDb.Bookings.Where(b => b.Id == booking.Id)
+            .Select(b => b.RecognizedRevenue).SingleAsync()).ShouldBe(720000m);
     }
 
     [Fact]

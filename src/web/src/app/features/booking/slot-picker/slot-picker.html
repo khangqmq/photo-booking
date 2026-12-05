@@ -1,8 +1,8 @@
-<section class="w-full max-w-3xl mx-auto p-4 md:p-6">
+<section class="surface p-5 md:p-7">
 
   <!-- Tiêu đề -->
   <div class="mb-6">
-    <h2 class="text-2xl md:text-3xl font-bold text-gray-900">
+    <h2 class="text-xl font-bold tracking-tight md:text-2xl">
       2. Chọn ngày và giờ chụp
     </h2>
 
@@ -13,8 +13,8 @@
 
   <!-- Thông tin gói chụp -->
   @if (state.service(); as service) {
-    <div class="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-4">
-      <p class="text-sm font-medium text-blue-600">Gói chụp đã chọn</p>
+    <div class="mb-6 rounded-xl border border-brand-200 bg-brand-50 p-4">
+      <p class="text-sm font-medium text-brand-600">Gói chụp đã chọn</p>
       <h3 class="mt-1 text-lg font-bold text-gray-900">{{ service.name }}</h3>
     </div>
   } @else {
@@ -26,7 +26,7 @@
   }
 
   <!-- Chọn ngày -->
-  <div class="mb-8">
+  <div class="mb-6 max-w-sm">
     <label for="booking-date" class="mb-2 block text-sm font-semibold text-gray-700">
       Chọn ngày chụp
     </label>
@@ -38,9 +38,9 @@
       [value]="state.date() ?? ''"
       [disabled]="!state.service()"
       (change)="onDate($event)"
-      class="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-800
+      class="w-full min-w-0 rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-800
              outline-none transition
-             focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+             focus:border-brand-500 focus:ring-2 focus:ring-brand-200
              disabled:cursor-not-allowed disabled:bg-gray-100"
       aria-describedby="date-description"
     />
@@ -70,12 +70,12 @@
 
     } @else if (state.slots.isLoading()) {
 
-      <div class="rounded-lg border border-blue-100 bg-blue-50 p-5 text-center"
+      <div class="rounded-lg border border-brand-100 bg-brand-50 p-5 text-center"
            aria-live="polite">
         <div class="mx-auto mb-3 h-8 w-8 animate-spin rounded-full
-                    border-4 border-blue-200 border-t-blue-600"></div>
-        <p class="text-sm font-medium text-blue-700">Đang tải khung giờ...</p>
-        <p class="mt-1 text-xs text-blue-500">Vui lòng chờ trong giây lát.</p>
+                    border-4 border-brand-200 border-t-brand-600"></div>
+        <p class="text-sm font-medium text-brand-700">Đang tải khung giờ...</p>
+        <p class="mt-1 text-xs text-brand-700">Vui lòng chờ trong giây lát.</p>
       </div>
 
     } @else if (state.slots.error()) {
@@ -110,8 +110,7 @@
                 type="button"
                 class="w-full rounded-lg border px-4 py-3 text-center
                        font-semibold transition duration-200
-                       focus:outline-none focus:ring-2 focus:ring-blue-400
-                       focus:ring-offset-2"
+                       focus-visible:outline-brand-700"
                 [class]="slotClass(s)"
                 [attr.aria-pressed]="state.slot() === s"
                 (click)="state.slot.set(s)">

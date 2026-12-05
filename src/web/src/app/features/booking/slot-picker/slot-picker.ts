@@ -24,7 +24,7 @@ export class SlotPicker {
   // Giữ nguyên chuỗi class đầy đủ ở đây để Tailwind quét được
   slotClass(s: string) {
     return this.state.slot() === s
-      ? 'border-blue-600 bg-blue-600 text-white'
-      : 'border-gray-300 bg-white text-gray-700 hover:border-blue-500 hover:bg-blue-50';
+      ? 'border-brand-600 bg-brand-600 text-white'
+      : 'border-gray-300 bg-white text-gray-700 hover:border-brand-500 hover:bg-brand-50';
   }
 }

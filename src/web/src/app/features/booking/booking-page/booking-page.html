@@ -1,4 +1,4 @@
-<div class="mx-auto max-w-3xl pb-12">
+<div class="page-frame grid max-w-5xl gap-4 md:gap-6">
   <app-service-list />
   <app-slot-picker />
 
@@ -8,10 +8,10 @@
     } @else if (session.isLoading()) {
       <p role="status" class="p-4">Đang kiểm tra phiên đăng nhập…</p>
     } @else {
-      <section class="m-4 rounded-lg border border-gray-300 p-4">
+      <section class="surface p-5 md:p-7">
         <h2 class="text-xl font-bold">Đăng nhập để đặt lịch</h2>
         <div class="mt-3 flex flex-wrap gap-3">
-          <a routerLink="/account/login" class="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white">Đăng nhập</a>
+          <a routerLink="/account/login" class="primary-action px-4 py-2">Đăng nhập</a>
           <a routerLink="/account/register" class="rounded-lg border border-gray-400 px-4 py-2 font-semibold">Tạo tài khoản</a>
         </div>
       </section>

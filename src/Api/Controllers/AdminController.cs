@@ -6,6 +6,9 @@ public static class AdminController
             .RequireAuthorization("Admin")
             .AddEndpointFilter<CsrfFilter>();
 
+        admin.MapGet("/revenue", async (DateOnly from, DateOnly to, AdminBookingService service, CancellationToken ct) =>
+            (await service.RevenueAsync(from, to, ct)).ToHttp());
+
         admin.MapPost("/gallery", async (string name, HttpRequest request, GalleryService service, CancellationToken ct) =>
             (await service.UploadAsync(name, request.Body, request.ContentLength, ct))
                 .ToHttp(photo => Results.Created($"/api/gallery/{photo.Id}", photo)));
