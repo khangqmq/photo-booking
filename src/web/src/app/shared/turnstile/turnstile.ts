@@ -37,8 +37,7 @@ declare global {
   template: `<div #container></div>`,
 })
 export class TurnstileWidget
-  implements AfterViewInit, OnDestroy
-{
+  implements AfterViewInit, OnDestroy {
   @Output() tokenChange = new EventEmitter<string>();
 
   @ViewChild('container', { static: true })
@@ -62,7 +61,10 @@ export class TurnstileWidget
         this.container.nativeElement,
         {
           // Chỉ dùng Site Key test trên localhost
-          sitekey: '1x00000000000000000000AA',
+          sitekey: window.location.hostname === 'localhost'
+            || window.location.hostname === '127.0.0.1'
+            ? '1x00000000000000000000AA'
+            : '0x4AAAAAAGZqwl65mYTKuSB_',
 
           callback: (token: string) => {
             this.tokenChange.emit(token);
