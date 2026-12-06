@@ -6,6 +6,7 @@ import { AdminApi } from '../../../core/admin.api';
 import { AdminServiceDto } from '../../../core/models/admin.model';
 import { problemMessage } from '../../../core/http-utils';
 import { BookingFeesPanel } from './booking-fees-panel';
+import { NgClass } from '@angular/common';
 
 @Component({
   selector: 'app-admin-services',

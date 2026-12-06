@@ -1,7 +1,6 @@
 <div class="mb-4 flex items-center justify-between">
   <h1 class="text-2xl font-bold text-gray-900">Gói chụp</h1>
-  <button type="button" (click)="startNew()"
-          class="primary-action px-4 py-2">
+  <button type="button" (click)="startNew()" class="primary-action px-4 py-2">
     + Thêm gói
   </button>
 </div>
@@ -9,114 +8,126 @@
 <app-booking-fees-panel />
 
 @if (message()) {
-  <p role="status" class="mb-4 rounded-lg border border-green-200 bg-green-50 p-3 text-green-800">
-    {{ message() }}
-  </p>
+<p role="status" class="mb-4 rounded-lg border border-green-200 bg-green-50 p-3 text-green-800">
+  {{ message() }}
+</p>
 }
 
 @if (formOpen()) {
-  <form [formGroup]="form" (ngSubmit)="save()" novalidate
-        class="mb-6 grid gap-4 surface p-5">
-    <h2 class="text-lg font-bold">{{ editingId() === null ? 'Thêm gói mới' : 'Sửa gói chụp' }}</h2>
+<form [formGroup]="form" (ngSubmit)="save()" novalidate class="mb-6 grid gap-4 surface p-5">
+  <h2 class="text-lg font-bold">{{ editingId() === null ? 'Thêm gói mới' : 'Sửa gói chụp' }}</h2>
 
+  <div>
+    <label for="svc-name" class="mb-1 block text-sm font-semibold text-gray-700">Tên gói</label>
+    <input id="svc-name" type="text" formControlName="name" class="w-full rounded-lg border border-gray-300 px-4 py-2"
+      [attr.aria-invalid]="invalid('name')" />
+    @if (invalid('name')) {
+    <p role="alert" class="mt-1 text-sm text-red-700">Vui lòng nhập tên gói (tối đa 100 ký tự).</p>
+    }
+  </div>
+
+  <div>
+    <label for="svc-desc" class="mb-1 block text-sm font-semibold text-gray-700">Mô tả</label>
+    <textarea id="svc-desc" rows="2" formControlName="description" maxlength="500"
+      class="w-full rounded-lg border border-gray-300 px-4 py-2"></textarea>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-2">
     <div>
-      <label for="svc-name" class="mb-1 block text-sm font-semibold text-gray-700">Tên gói</label>
-      <input id="svc-name" type="text" formControlName="name"
-             class="w-full rounded-lg border border-gray-300 px-4 py-2"
-             [attr.aria-invalid]="invalid('name')" />
-      @if (invalid('name')) {
-        <p role="alert" class="mt-1 text-sm text-red-700">Vui lòng nhập tên gói (tối đa 100 ký tự).</p>
+      <label for="svc-dur" class="mb-1 block text-sm font-semibold text-gray-700">Thời lượng</label>
+      <select id="svc-dur" formControlName="durationMinutes" class="w-full rounded-lg border border-gray-300 px-4 py-2">
+        @for (d of durations; track d) {
+        <option [ngValue]="d">{{ d }} phút</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label for="svc-price" class="mb-1 block text-sm font-semibold text-gray-700">Giá (VND)</label>
+      <input id="svc-price" type="number" min="0" step="1000" formControlName="price"
+        class="w-full rounded-lg border border-gray-300 px-4 py-2" [attr.aria-invalid]="invalid('price')" />
+      @if (invalid('price')) {
+      <p role="alert" class="mt-1 text-sm text-red-700">Giá phải là số không âm.</p>
       }
     </div>
+  </div>
 
-    <div>
-      <label for="svc-desc" class="mb-1 block text-sm font-semibold text-gray-700">Mô tả</label>
-      <textarea id="svc-desc" rows="2" formControlName="description" maxlength="500"
-                class="w-full rounded-lg border border-gray-300 px-4 py-2"></textarea>
-    </div>
+  <label class="flex items-center gap-2 text-sm text-gray-700">
+    <input type="checkbox" formControlName="isActive" />
+    Đang mở bán (hiển thị cho khách)
+  </label>
 
-    <div class="grid gap-4 sm:grid-cols-2">
-      <div>
-        <label for="svc-dur" class="mb-1 block text-sm font-semibold text-gray-700">Thời lượng</label>
-        <select id="svc-dur" formControlName="durationMinutes"
-                class="w-full rounded-lg border border-gray-300 px-4 py-2">
-          @for (d of durations; track d) {
-            <option [ngValue]="d">{{ d }} phút</option>
-          }
-        </select>
-      </div>
-      <div>
-        <label for="svc-price" class="mb-1 block text-sm font-semibold text-gray-700">Giá (VND)</label>
-        <input id="svc-price" type="number" min="0" step="1000" formControlName="price"
-               class="w-full rounded-lg border border-gray-300 px-4 py-2"
-               [attr.aria-invalid]="invalid('price')" />
-        @if (invalid('price')) {
-          <p role="alert" class="mt-1 text-sm text-red-700">Giá phải là số không âm.</p>
-        }
-      </div>
-    </div>
+  @if (error()) {
+  <p role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">{{ error() }}</p>
+  }
 
-    <label class="flex items-center gap-2 text-sm text-gray-700">
-      <input type="checkbox" formControlName="isActive" />
-      Đang mở bán (hiển thị cho khách)
-    </label>
-
-    @if (error()) {
-      <p role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">{{ error() }}</p>
-    }
-
-    <div class="flex gap-3">
-      <button type="submit" [disabled]="saving()"
-              class="primary-action px-4 py-2 disabled:opacity-50">
-        {{ saving() ? 'Đang lưu...' : 'Lưu' }}
-      </button>
-      <button type="button" (click)="closeForm()"
-              class="rounded-lg border px-4 py-2 hover:bg-gray-50">Đóng</button>
-    </div>
-  </form>
+  <div class="flex gap-3">
+    <button type="submit" [disabled]="saving()" class="primary-action px-4 py-2 disabled:opacity-50">
+      {{ saving() ? 'Đang lưu...' : 'Lưu' }}
+    </button>
+    <button type="button" (click)="closeForm()" class="rounded-lg border px-4 py-2 hover:bg-gray-50">Đóng</button>
+  </div>
+</form>
 }
 
 @if (!formOpen() && error()) {
-  <p role="alert" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">{{ error() }}</p>
+<p role="alert" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">{{ error() }}</p>
 }
 
 @if (loading()) {
-  <p class="text-gray-600" aria-live="polite">Đang tải...</p>
+<p class="text-gray-600" aria-live="polite">Đang tải...</p>
 } @else {
-  <div class="surface overflow-x-auto">
-    <table class="w-full min-w-[34rem] text-left text-sm">
-      <thead class="border-b border-brand-100 bg-brand-50 text-brand-900">
-        <tr>
-          <th class="p-3">Tên gói</th>
-          <th class="p-3">Thời lượng</th>
-          <th class="p-3">Giá</th>
-          <th class="p-3">Trạng thái</th>
-          <th scope="col" class="p-3 text-right">Thao tác</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (s of items(); track s.id) {
-          <tr class="border-b border-brand-100 last:border-0">
-            <td class="p-3 font-medium text-gray-900">{{ s.name }}</td>
-            <td class="p-3">{{ s.durationMinutes }} phút</td>
-            <td class="p-3">{{ s.price | currency: 'VND' : 'symbol' : '1.0-0' }}</td>
-            <td class="p-3">
-              <span class="rounded-full px-2 py-0.5 text-xs font-medium"
-                    [class]="s.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-700'">
-                {{ s.isActive ? 'Đang bán' : 'Đã tắt' }}
-              </span>
-            </td>
-            <td class="p-3 text-right">
-              <button type="button" (click)="startEdit(s)" class="mr-2 underline">Sửa</button>
-              <button type="button" (click)="toggleActive(s)" class="underline">
-                {{ s.isActive ? 'Tắt' : 'Bật' }}
-              </button>
-            </td>
-          </tr>
-        } @empty {
-          <tr><td colspan="5" class="p-6 text-center text-gray-500">Chưa có gói chụp nào.</td></tr>
-        }
-      </tbody>
-    </table>
-  </div>
+<div class="surface overflow-x-auto">
+  <table class="w-full min-w-[34rem] text-left text-sm">
+    <thead class="border-b border-brand-100 bg-brand-50 text-brand-900">
+      <tr>
+        <th class="p-3">Tên gói</th>
+        <th class="p-3">Thời lượng</th>
+        <th class="p-3">Giá</th>
+        <th class="p-3">Trạng thái</th>
+        <th scope="col" class="p-3 text-right">Thao tác</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (s of items(); track s.id) {
+      <tr class="border-b border-brand-100 last:border-0">
+        <td class="p-3 font-medium text-gray-900">{{ s.name }}</td>
+        <td class="p-3">{{ s.durationMinutes }} phút</td>
+        <td class="p-3">{{ s.price | currency: 'VND' : 'symbol' : '1.0-0' }}</td>
+        <td class="p-3">
+          <span class="rounded-full px-2 py-0.5 text-xs font-medium"
+            [class]="s.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-700'">
+            {{ s.isActive ? 'Đang bán' : 'Đã tắt' }}
+          </span>
+        </td>
+        <td class="p-3 text-right">
+          <div class="flex flex-wrap items-center justify-end gap-2">
+
+            <!-- Nút sửa -->
+            <button type="button" (click)="startEdit(s)" class="inline-flex cursor-pointer items-center justify-center
+             rounded-lg border border-brand-200 bg-brand-50
+             px-3 py-1.5 text-sm font-semibold text-brand-800
+             transition-colors hover:bg-brand-100">
+              Sửa
+            </button>
+
+            <!-- Nút bật hoặc tắt dịch vụ -->
+            <button type="button" (click)="toggleActive(s)" class="inline-flex cursor-pointer items-center justify-center
+             rounded-lg border px-3 py-1.5 text-sm font-semibold
+             transition-colors" [class]="s.isActive
+        ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
+        : 'border-brand-700 bg-brand-700 text-white hover:bg-brand-800'">
+              {{ s.isActive ? 'Tắt' : 'Bật' }}
+            </button>
+
+          </div>
+        </td>
+      </tr>
+      } @empty {
+      <tr>
+        <td colspan="5" class="p-6 text-center text-gray-500">Chưa có gói chụp nào.</td>
+      </tr>
+      }
+    </tbody>
+  </table>
+</div>
 }
