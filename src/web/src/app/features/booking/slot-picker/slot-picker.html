@@ -113,7 +113,7 @@
                        focus-visible:outline-brand-700"
                 [class]="slotClass(s)"
                 [attr.aria-pressed]="state.slot() === s"
-                (click)="state.slot.set(s)">
+                (click)="state.chooseSlot(s)">
                 {{ s | date: 'HH:mm' : '+0700' }}
               </button>
             </li>

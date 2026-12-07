@@ -62,12 +62,13 @@ export class CustomerForm {
 
     const v = this.form.getRawValue();
     const service = this.state.service()!;
+    const slot = this.state.slot()!;
     this.submitting.set(true);
     this.error.set(null);
 
     this.api.create({
         serviceId: service.id,
-        startUtc: this.state.slot()!,
+        startUtc: slot,
         customerName: v.customerName,
         customerPhone: v.customerPhone,
         note: v.note || null,
@@ -86,10 +87,7 @@ export class CustomerForm {
           if (e.status === 401 || e.status === 403) {
             this.router.navigate(['/account/login']);
           } else if (e.status === 409) {
-            // Có người vừa đặt trước: bỏ giờ đã chọn và tải lại danh sách
-            this.error.set('Khung giờ vừa được người khác đặt, vui lòng chọn giờ khác.');
-            this.state.slot.set(null);
-            this.state.slots.reload();
+            this.state.markSlotUnavailable(slot);
           } else if (e.status === 400) {
             this.error.set(problemMessage(e, 'Thông tin chưa hợp lệ, vui lòng kiểm tra lại.'));
           } else if (e.status === 429) {

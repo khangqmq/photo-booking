@@ -182,7 +182,7 @@ describe('CustomerForm', () => {
     expect(router.url).toBe('/done');
   });
 
-  it('409: báo giờ đã bị người khác đặt và bỏ giờ đã chọn', async () => {
+  it('409: đánh dấu giờ không còn trống và bỏ giờ đã chọn', async () => {
     fillValid();
 
     await submit();
@@ -203,10 +203,7 @@ describe('CustomerForm', () => {
 
     await settle();
 
-    expect(el().textContent).toContain(
-      'vừa được người khác đặt'
-    );
-
+    expect(state.slotUnavailable()).toBe(true);
     expect(state.slot()).toBeNull();
   });
 });

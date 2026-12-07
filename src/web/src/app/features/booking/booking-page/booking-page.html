@@ -2,6 +2,12 @@
   <app-service-list />
   <app-slot-picker />
 
+  @if (state.slotUnavailable()) {
+    <p role="alert" class="rounded-xl border border-amber-200 bg-amber-50 p-4 font-medium text-amber-950">
+      Khung giờ này vừa được người khác đặt. Vui lòng chọn khung giờ khác.
+    </p>
+  }
+
   @if (state.slot()) {
     @if (email(); as address) {
       <app-customer-form [email]="address" />
