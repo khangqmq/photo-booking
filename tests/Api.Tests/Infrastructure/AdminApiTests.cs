@@ -224,7 +224,7 @@ public class AdminApiTests(ApiFactory f)
         var request = new
         {
             serviceId = f.ServiceId, startUtc = f.UniqueSlot(), customerName = "Khách makeup",
-            customerPhone = "0912345678", turnstileToken = "test-pass-token", makeup = true,
+            customerPhone = "0912345678", makeup = true,
             expectedTotal = 620000, expectedOvertimePer10Minutes = 50000
         };
         var created = await customer.PostAsJsonAsync("/api/bookings", request);

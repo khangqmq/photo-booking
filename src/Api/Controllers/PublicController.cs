@@ -18,11 +18,8 @@ public static class PublicController
             return Results.File(photo.Content, photo.ContentType);
         });
 
-        api.MapGet("/booking-fees", async (CatalogService service, ITurnstileVerifier turnstile, CancellationToken ct) =>
-        {
-            var fees = await service.GetBookingFeesAsync(ct);
-            return Results.Ok(new { fees.MakeupFee, fees.OvertimePer10Minutes, TurnstileRequired = turnstile.Required });
-        });
+        api.MapGet("/booking-fees", async (CatalogService service, CancellationToken ct) =>
+            Results.Ok(await service.GetBookingFeesAsync(ct)));
 
         api.MapGet("/availability",
             async (DateOnly date, int serviceId, AvailabilityService svc, CancellationToken ct) =>

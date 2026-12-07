@@ -105,7 +105,7 @@ public class CustomerApiTests(ApiFactory factory)
         var response = await client.PostAsJsonAsync("/api/bookings", new
         {
             serviceId = factory.ServiceId, startUtc = factory.UniqueSlot(), customerName = "Test",
-            customerEmail = "other@example.com", customerPhone = "0901234567", turnstileToken = "test-pass-token"
+            customerEmail = "other@example.com", customerPhone = "0901234567"
         });
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         var booking = (await response.Content.ReadFromJsonAsync<BookingDto>())!;

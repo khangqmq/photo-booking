@@ -2,7 +2,7 @@ public record BookingFeeDto(decimal? MakeupFee, decimal? OvertimePer10Minutes);
 public record BookingFeeRequest(decimal MakeupFee, decimal OvertimePer10Minutes);
 
 public record BookingQuoteDto(decimal BasePrice, decimal? MakeupFee, decimal? OvertimePer10Minutes,
-    decimal? LoyaltyDiscount, bool TurnstileRequired)
+    decimal? LoyaltyDiscount)
 {
     public decimal Total(bool makeup) => BasePrice - (LoyaltyDiscount ?? 0) + (makeup ? MakeupFee ?? 0 : 0);
 }

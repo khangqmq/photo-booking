@@ -64,9 +64,6 @@ builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<ScheduleService>();
 builder.Services.AddScoped<AvailabilityService>();
 builder.Services.AddScoped<BookingService>();
-builder.Services.AddHttpClient<
-    ITurnstileVerifier,
-    TurnstileVerifier>();
 
 builder.Services.AddCors(o => o.AddPolicy("web", p => p
     .WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>()!)

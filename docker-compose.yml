@@ -41,7 +41,6 @@ services:
       Email__Port: "1025"
       Email__From: Studio <no-reply@studio.local>
       Email__RequireTls: "false"
-      Turnstile__Required: "false"
     volumes: [api_keys:/home/app/.aspnet/DataProtection-Keys]
   web:
     build: ./src/web

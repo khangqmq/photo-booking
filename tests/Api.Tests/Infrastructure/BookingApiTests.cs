@@ -53,7 +53,7 @@ public class BookingApiTests(ApiFactory f)
 
         var currentQuote = (await client.GetFromJsonAsync<BookingQuoteDto>(quotePath))!;
         var staleOrder = new CreateBookingRequest(f.ServiceId, f.UniqueSlot(), "Test", "0901234567", null,
-            "test-pass-token", ExpectedTotal: 450_000m,
+            ExpectedTotal: 450_000m,
             ExpectedOvertimePer10Minutes: currentQuote.OvertimePer10Minutes);
         (await client.PostAsJsonAsync("/api/bookings", staleOrder)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 

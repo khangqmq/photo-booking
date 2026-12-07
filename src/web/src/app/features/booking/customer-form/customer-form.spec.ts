@@ -23,8 +23,6 @@ describe('CustomerForm', () => {
   let state: BookingState;
   let router: Router;
 
-  const testCaptchaToken = 'test-pass-token';
-
   const el = () => fixture.nativeElement as HTMLElement;
 
   // Nhập dữ liệu vào input.
@@ -39,12 +37,6 @@ describe('CustomerForm', () => {
   function fillValid() {
     type('#name', 'Nguyễn Văn A');
     type('#phone', '0901234567');
-  }
-
-  // Giả lập CAPTCHA đã xác minh thành công.
-  function completeCaptcha() {
-    fixture.componentInstance.turnstileToken.set(testCaptchaToken);
-    fixture.detectChanges();
   }
 
   // Đợi Angular cập nhật giao diện.
@@ -104,16 +96,12 @@ describe('CustomerForm', () => {
     fixture.detectChanges();
     TestBed.tick();
     http.expectOne('/api/bookings/quote?serviceId=1').flush({
-      basePrice: 500000, makeupFee: 120000, overtimePer10Minutes: 50000, loyaltyDiscount: 50000, turnstileRequired: true,
+      basePrice: 500000, makeupFee: 120000, overtimePer10Minutes: 50000, loyaltyDiscount: 50000,
     });
     await settle();
 
-    // Mặc định cho CAPTCHA hợp lệ để test
-    // các chức năng form không liên quan đến CAPTCHA.
-    completeCaptcha();
   });
 
-  // TEST 1
   it('khóa nút Đặt lịch khi chưa chọn giờ', () => {
     state.slot.set(null);
     fixture.detectChanges();
@@ -125,19 +113,6 @@ describe('CustomerForm', () => {
     expect(button.disabled).toBe(true);
   });
 
-  // TEST 2 - CAPTCHA
-  it('báo cần xác minh CAPTCHA khi bấm Đặt lịch', async () => {
-    fillValid();
-    fixture.componentInstance.turnstileToken.set('');
-    fixture.detectChanges();
-
-    await submit();
-
-    http.expectNone('/api/bookings');
-    expect(el().querySelector('[role=alert]')?.textContent).toContain('CAPTCHA');
-  });
-
-  // TEST 3
   it('form trống: không gọi API và hiện thông báo lỗi', async () => {
     await submit();
 
@@ -149,7 +124,6 @@ describe('CustomerForm', () => {
     expect(text).toContain('Số điện thoại chưa hợp lệ');
   });
 
-  // TEST 4
   it('số điện thoại sai thì không gửi', async () => {
     fillValid();
 
@@ -164,7 +138,6 @@ describe('CustomerForm', () => {
     );
   });
 
-  // TEST 5
   it('dữ liệu hợp lệ: gửi đúng nội dung và chuyển sang trang /done', async () => {
     fillValid();
     el().querySelector<HTMLInputElement>('#booking-makeup')!.click();
@@ -191,10 +164,7 @@ describe('CustomerForm', () => {
     expect(req.request.body.expectedTotal).toBe(570000);
     expect(req.request.body.expectedOvertimePer10Minutes).toBe(50000);
 
-    // Kiểm tra CAPTCHA token thực sự được gửi đến API.
-    expect(req.request.body.turnstileToken).toBe(
-      testCaptchaToken
-    );
+    expect(req.request.body).not.toHaveProperty('turnstileToken');
 
     req.flush({
       id: 'abc',
@@ -212,7 +182,6 @@ describe('CustomerForm', () => {
     expect(router.url).toBe('/done');
   });
 
-  // TEST 6
   it('409: báo giờ đã bị người khác đặt và bỏ giờ đã chọn', async () => {
     fillValid();
 
@@ -221,9 +190,6 @@ describe('CustomerForm', () => {
     http.expectOne('/api/auth/csrf').flush({ token: 'csrf' });
     const req = http.expectOne('/api/bookings');
 
-    expect(req.request.body.turnstileToken).toBe(
-      testCaptchaToken
-    );
 
     req.flush(
       {

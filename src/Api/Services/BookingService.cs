@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 
 public class BookingService(BookingRepository bookings, CatalogRepository catalog,
-    AvailabilityService availability, ITurnstileVerifier turnstile, TimeProvider clock, IConfiguration config)
+    AvailabilityService availability, TimeProvider clock, IConfiguration config)
 {
     public async Task<List<BookingDto>> ListForCustomerAsync(string customerId, CancellationToken ct) =>
         (await bookings.ListForCustomerAsync(customerId, ct)).Select(BookingDto.From).ToList();
@@ -30,15 +30,12 @@ public class BookingService(BookingRepository bookings, CatalogRepository catalo
         decimal? discount = await bookings.HasLoyaltyDiscountAvailableAsync(customerId, ct)
             ? decimal.Round(basePrice * 0.10m, 0, MidpointRounding.AwayFromZero)
             : null;
-        return new(basePrice, fees.MakeupFee, fees.OvertimePer10Minutes, discount, turnstile.Required);
+        return new(basePrice, fees.MakeupFee, fees.OvertimePer10Minutes, discount);
     }
 
     public async Task<Result<Booking>> CreateAsync(CreateBookingRequest request, string customerId,
         string customerEmail, CancellationToken ct)
     {
-        if (turnstile.Required && !await turnstile.VerifyAsync(request.TurnstileToken, ct))
-            return Result<Booking>.Fail("Xác minh CAPTCHA thất bại.", ErrorKind.Invalid);
-
         var service = await catalog.FindAsync(request.ServiceId, ct);
         if (service is null || !service.IsActive)
             return Result<Booking>.Fail("Gói chụp không tồn tại");

@@ -12,7 +12,6 @@ export interface CreateBookingRequest {
   customerName: string;
   customerPhone: string;
   note: string | null;
-  turnstileToken: string;
   makeup: boolean;
   expectedTotal: number;
   expectedOvertimePer10Minutes: number | null;
@@ -21,13 +20,11 @@ export interface CreateBookingRequest {
 export interface BookingFees {
   makeupFee: number | null;
   overtimePer10Minutes: number | null;
-  turnstileRequired?: boolean;
 }
 
 export interface BookingQuote extends BookingFees {
   basePrice: number;
   loyaltyDiscount: number | null;
-  turnstileRequired: boolean;
 }
 
 export interface BookingPricing extends BookingFees {

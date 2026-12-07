@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal, ViewChild } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -8,19 +8,14 @@ import { BookingApi } from '../../../core/booking.api';
 import { BookingState } from '../../../core/booking.state';
 import { BookingQuote } from '../../../core/models/booking.model';
 import { problemMessage } from '../../../core/http-utils';
-import { TurnstileWidget } from '../../../shared/turnstile/turnstile';
 
 @Component({
   selector: 'app-customer-form',
-  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe, TurnstileWidget],
+  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe],
   templateUrl: './customer-form.html',
 })
 export class CustomerForm {
   readonly email = input.required<string>();
-  turnstileToken = signal('');
-
-  @ViewChild(TurnstileWidget)
-  turnstile?: TurnstileWidget;
   state = inject(BookingState);
   private api = inject(BookingApi);
   private router = inject(Router);
@@ -64,12 +59,6 @@ export class CustomerForm {
       return;
     }
     const quote = this.quote.value();
-    if (quote.turnstileRequired && !this.turnstileToken()) {
-      this.error.set(
-        'Vui lòng hoàn thành xác minh CAPTCHA. Nếu CAPTCHA không tải, hãy tải lại trang rồi thử lại.'
-      );
-      return;
-    }
 
     const v = this.form.getRawValue();
     const service = this.state.service()!;
@@ -82,7 +71,6 @@ export class CustomerForm {
         customerName: v.customerName,
         customerPhone: v.customerPhone,
         note: v.note || null,
-        turnstileToken: this.turnstileToken(),
         makeup: v.makeup,
         expectedTotal: this.subtotal(),
         expectedOvertimePer10Minutes: quote.overtimePer10Minutes,
@@ -94,7 +82,6 @@ export class CustomerForm {
         },
         error: (e: HttpErrorResponse) => {
           this.submitting.set(false);
-          this.turnstile?.reset();
 
           if (e.status === 401 || e.status === 403) {
             this.router.navigate(['/account/login']);

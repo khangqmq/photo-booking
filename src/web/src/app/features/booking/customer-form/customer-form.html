@@ -65,14 +65,6 @@
         <span>Tạm tính</span>
         <span class="whitespace-nowrap tabular-nums">{{ subtotal() | currency:'VND':'symbol':'1.0-0' }}</span>
       </output>
-      @if (prices.turnstileRequired) {
-        <div class="my-4">
-          @if (!turnstileToken()) {
-            <p role="status" class="text-sm text-gray-600">Đang chờ xác minh CAPTCHA…</p>
-          }
-          <app-turnstile (tokenChange)="turnstileToken.set($event)" />
-        </div>
-      }
     } @else if (quote.error()) {
       <div role="alert" class="text-sm text-red-700">
         Không tải được tạm tính. <button type="button" (click)="quote.reload()" class="underline">Thử lại</button>

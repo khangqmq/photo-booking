@@ -24,7 +24,7 @@ public static class TestData
         string name = "Khách Test",
         string phone = "0901234567") =>
         new { serviceId, startUtc, customerName = name,
-              customerPhone = phone, note = (string?)null, turnstileToken = "test-pass-token" };
+              customerPhone = phone, note = (string?)null };
 
     public static async Task<List<DateTime>> SlotsAsync(HttpClient client, DateTime startUtc, int serviceId)
     {

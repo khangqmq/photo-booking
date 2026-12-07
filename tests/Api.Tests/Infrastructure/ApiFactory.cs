@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Testcontainers.PostgreSql;
 using Xunit;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Net;
 using System.Net.Http.Json;
 
@@ -72,10 +71,6 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         builder.ConfigureServices(services =>
         {
-            services.RemoveAll<ITurnstileVerifier>();
-            services.AddSingleton<
-                ITurnstileVerifier,
-                FakeTurnstileVerifier>();
             // Tắt worker nền (gửi email, nhắc lịch) để test không phụ thuộc SMTP
             var workers = services
                 .Where(d => d.ServiceType == typeof(IHostedService)
