@@ -11,4 +11,7 @@ public class EmailOptions
     public string Password { get; set; } = "";
     public string From { get; set; } = "";
     public bool RequireTls { get; set; } = true;
+    public string GmailClientId { get; set; } = "";
+    public string GmailClientSecret { get; set; } = "";
+    public string GmailRefreshToken { get; set; } = "";
 }

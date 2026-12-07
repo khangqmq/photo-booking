@@ -94,7 +94,11 @@ builder.Services.AddRateLimiter(o =>
 });
 
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
-builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
+if (string.Equals(builder.Configuration["Email:Provider"], "Gmail", StringComparison.OrdinalIgnoreCase))
+    builder.Services.AddHttpClient<IEmailSender, GmailEmailSender>(http => http.Timeout = TimeSpan.FromSeconds(15))
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+else
+    builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 builder.Services.AddHostedService<EmailWorker>();
 builder.Services.AddHostedService<ReminderWorker>();
 

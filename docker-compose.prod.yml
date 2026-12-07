@@ -23,11 +23,15 @@ services:
       Admin__Email: ${ADMIN_EMAIL}
       Admin__Password: ${ADMIN_PASSWORD}
 
+      Email__Provider: ${EMAIL_PROVIDER:-Smtp}
+      Email__GmailClientId: ${GMAIL_CLIENT_ID:-}
+      Email__GmailClientSecret: ${GMAIL_CLIENT_SECRET:-}
+      Email__GmailRefreshToken: ${GMAIL_REFRESH_TOKEN:-}
       Email__Host: ${SMTP_HOST}
       Email__Port: ${SMTP_PORT}
       Email__User: ${SMTP_USER}
       Email__Password: ${SMTP_PASSWORD}
-      Email__From: ${SMTP_FROM}
+      Email__From: ${EMAIL_FROM:-${SMTP_FROM:-}}
       Email__RequireTls: "true"
 
       ReverseProxy__KnownIp: "172.28.50.10"
